@@ -32,7 +32,7 @@ h2 small{font-size:14px;font-weight:400;color:var(--mut);letter-spacing:0}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;border-radius:99px;background:#e8253a;color:#fff;font-weight:650;font-size:17px;padding:0 18px;text-decoration:none}
 .btn:disabled{background:#d9d9df;color:#6b6b73}.btn.alt{background:#efeff3;color:var(--ink)}.btn.sm{min-height:44px;font-size:15px;width:auto}
 .ava{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px;background:linear-gradient(140deg,#ff6a78,#d81f3c)}
-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(528px,calc(100% - 32px));background:rgba(250,250,252,.94);backdrop-filter:blur(14px);border-radius:99px;box-shadow:0 6px 28px rgba(20,20,50,.18);display:flex;padding:5px;z-index:5}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(528px,calc(100% - 32px));background:rgba(250,250,252,.94);backdrop-filter:blur(14px);border-radius:99px;box-shadow:0 6px 28px rgba(20,20,50,.18);display:flex;padding:5px;z-index:5;cursor:pointer;touch-action:manipulation}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;padding:7px 0;border-radius:99px}
 nav button[aria-current=page]{background:#e9e9ee;color:#d61f35}
 nav svg,.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -110,7 +110,7 @@ const buzz=k=>{try{tg.HapticFeedback.notificationOccurred(k)}catch(e){}};
 const ask=t=>new Promise(r=>{if(inTg&&tg.showConfirm&&tg.isVersionAtLeast('6.2'))tg.showConfirm(t,r);else r(confirm(t))});
 let seq=0;
 const JOIN=new URLSearchParams(location.search).get('admin')==='1';
-async function load(){const q=++seq,r=await api('state',{join:JOIN});if(q===seq)S=r}
+async function load(){const q=++seq,r=await api('state');if(q===seq)S=r}
 async function run(fn){if(busyNow){toast('Bir soniya, yuklanmoqda…');return}busyNow=true;try{await fn()}catch(e){buzz('error');toast(e.message)}finally{busyNow=false}}
 
 /* bo'sh vaqtlar */
@@ -194,7 +194,8 @@ function mine(){
 const pwIn=(id,l,ac)=>`<label>${l}<input id="${id}" type="password" autocomplete="${ac}" maxlength="100" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`;
 const eye=`<label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px"><input type="checkbox" id="eye" style="width:22px;min-height:22px;margin:0">Parolni ko'rsatish</label><div id="pwe" class="err" role="alert" style="margin-top:0" hidden></div>`;
 function lock(){
-  if(S.canJoin) return `<h1>Admin</h1><p class="sub">Ikkinchi admin bo'lib kirish uchun parolni yozing</p><form id="pwf" class="card pad">${pwIn('pw','Parol','current-password')}${eye}<button class="btn">Kirish</button></form>`;
+  if(S.canJoin) return `<h1>Usta</h1><p class="sub">Bu bo'lim faqat usta uchun. Kirish uchun parolni yozing.</p><form id="pwf" class="card pad">${pwIn('pw','Parol','current-password')}${eye}<button class="btn">Kirish</button></form>`;
+  if(!S.admin) return `<h1>Usta</h1><div class="card empty"><p>${inTg?"Bu bo'lim faqat usta uchun.":'Ilovani Telegram ichidagi bot orqali oching.'}</p><button class="btn" data-a="book">Navbatga yozilish</button></div>`;
   const set=S.pwSet;
   return `<h1>Usta</h1><p class="sub">${set?'Kirish uchun parolni yozing':S.owner?"Bu bo'lim uchun yangi parol o'ylab toping":"Ilova egasi hali parol qo'ymagan. U parol qo'ygach, sizga aytadi."}</p>
   ${set||S.owner?`<form id="pwf" class="card pad">${set?pwIn('pw','Parol','current-password'):pwIn('pw','Yangi parol (kamida 6 ta belgi)','new-password')+pwIn('pw2','Parolni qaytaring','new-password')}${eye}<button class="btn">${set?'Kirish':"Parolni qo'yish"}</button></form>${set&&S.owner?`<p class="sub" style="margin-top:14px">Parol esdan chiqsa, botga /parol deb yozing.</p>`:''}`:''}`;
@@ -235,7 +236,7 @@ function render(keep){
   if(!S) return;
   if(!document.activeElement||!app.contains(document.activeElement)||!keep)document.body.classList.remove('typing');
   document.title=S.cfg.title;
-  const T=[['home','Bron','home'],['stil','Stil','star'],['mine','Bronlarim','cal']]; if(S.admin||S.canJoin)T.push(['admin','Usta','cut']);
+  const T=[['home','Bron','home'],['stil','Stil','star'],['mine','Bronlarim','cal']]; T.push(['admin','Usta','cut']);
   app.innerHTML={home,book,done,stil,mine,admin}[tab]();
   $('#nav').hidden=false;
   // Menyu tugmalari qayta yaratilmaydi: bosib turilgan tugma yo'qolib qolmasin
@@ -415,7 +416,7 @@ function splash(){
 const intro=splash();
 intro.then(()=>S||new Promise(r=>{const i=setInterval(()=>{if(S||booted){clearInterval(i);r()}},60)})).then(()=>{const b=$('#splash');b.classList.add('out');setTimeout(()=>b.remove(),400)});
 let booted=false;
-async function boot(){try{await load();if(JOIN){if(S.admin||S.canJoin)tab='admin';else toast(inTg?"Admin o'rni band yoki parol qo'yilmagan.":'Ilovani Telegram orqali oching.')}render();if(tab==='admin'&&S.authed)openAdmin().catch(e=>toast(e.message))}catch(e){app.innerHTML=`<div class="card empty" style="margin-top:40px"><p>${esc(e.message)}</p><button class="btn" data-a="retry">Qayta urinish</button></div>`}booted=true}
+async function boot(){try{await load();if(JOIN)tab='admin';render();if(tab==='admin'&&S.authed)openAdmin().catch(e=>toast(e.message))}catch(e){app.innerHTML=`<div class="card empty" style="margin-top:40px"><p>${esc(e.message)}</p><button class="btn" data-a="retry">Qayta urinish</button></div>`}booted=true}
 boot();
 </script>
 </body>
