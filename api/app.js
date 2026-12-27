@@ -2,6 +2,11 @@
 const crypto = require('crypto');
 const L = require('./_lib');
 
+// Ikkinchi admin o'rni bo'sh va parol qo'yilgan bo'lsa, boshqa Telegram hisobi parol bilan qo'shila oladi
+async function joinable(sql) {
+  return !!(await L.getKv(sql, 'adminpw')) && ((await L.getKv(sql, 'admins')) || []).length < L.MAX_ADMINS - 1;
+}
+
 function phoneOf(v) {
   let d = String(v || '').replace(/\D/g, '');
   if (d.length === 9) d = '998' + d;
@@ -63,7 +68,7 @@ module.exports = L.handler(async (req) => {
     const media = await sql`SELECT id, url, kind FROM media ORDER BY id DESC LIMIT 60`;
     const busy = await sql`SELECT day, start, dur FROM bookings WHERE status <> 'cancelled' AND day BETWEEN ${now.day} AND ${last}`;
     const mine = user ? await sql`SELECT id, service, price, day, start, dur, status, phone FROM bookings WHERE uid = ${user.id} ORDER BY day DESC, start DESC LIMIT 30` : [];
-    return { cfg, now, days: L.DAYS_AHEAD, step: L.STEP, busy, mine, media, admin: acc.listed, authed: acc.authed, pwSet: !!acc.pw, owner: !!user && user.id === owner, user: user ? { name: [user.first_name, user.last_name].filter(Boolean).join(' ') } : null };
+    return { cfg, now, days: L.DAYS_AHEAD, step: L.STEP, busy, mine, media, admin: acc.listed, authed: acc.authed, pwSet: !!acc.pw, canJoin: !!user && !acc.listed && !!b.join && (await joinable(sql)), owner: !!user && user.id === owner, user: user ? { name: [user.first_name, user.last_name].filter(Boolean).join(' ') } : null };
   }
 
   if (!user) throw L.err(401, 'Ilovani Telegram ichidagi bot orqali oching.');
@@ -76,20 +81,38 @@ module.exports = L.handler(async (req) => {
   };
 
   if (b.op === 'login' || b.op === 'setPw') {
-    if (!acc.listed) throw L.err(403, 'Bu bo\'lim faqat usta uchun.');
+    const joining = !acc.listed && b.op === 'login' && !!b.join;
+    if (!acc.listed && !joining) throw L.err(403, 'Bu bo\'lim faqat usta uchun.');
+    if (joining) {
+      if (!(await joinable(sql))) throw L.err(403, "Ikkinchi admin o'rni band. Uni ilova egasi bo'shatadi.");
+      acc.pw = await L.getKv(sql, 'adminpw');
+    }
     const pw = String(b.pw || '');
     // Parolni taxmin qilib topishga qarshi: 15 daqiqada 5 ta urinish
-    const guard = async (value) => {
-      const t = Date.now(), k = 'pwtry:' + user.id;
+    const hit = async (k, max) => {
+      const t = Date.now();
       const r = await sql`INSERT INTO kv (k, v) VALUES (${k}, ${JSON.stringify({ n: 1, t })}::jsonb) ON CONFLICT (k) DO UPDATE
         SET v = CASE WHEN (kv.v->>'t')::bigint < ${t - 9e5}::bigint THEN EXCLUDED.v ELSE jsonb_set(kv.v, '{n}', to_jsonb((kv.v->>'n')::int + 1)) END RETURNING v`;
-      if (r[0].v.n > 5) throw L.err(429, "Ko'p marta xato kiritildi. 15 daqiqadan keyin urinib ko'ring.");
+      if (r[0].v.n > max) throw L.err(429, "Ko'p marta xato kiritildi. 15 daqiqadan keyin urinib ko'ring.");
+    };
+    const guard = async (value) => {
+      const k = 'pwtry:' + user.id;
+      await hit(k, 5);
+      // Ko'p hisobdan birga urinishga qarshi umumiy chegara
+      if (joining) await hit('pwtry:join', 20);
       if (value.length > 100 || !L.checkPw(value, acc.pw)) throw L.err(400, "Parol noto'g'ri.");
       await sql`DELETE FROM kv WHERE k = ${k}`;
     };
     if (b.op === 'login') {
       if (!acc.pw) throw L.err(400, "Ilova egasi hali parol qo'ymagan.");
       await guard(pw);
+      if (joining) {
+        const me = [{ id: user.id, name: L.str([user.first_name, user.last_name].filter(Boolean).join(' '), 60) }];
+        const r = await sql`INSERT INTO kv (k, v) VALUES ('admins', ${JSON.stringify(me)}::jsonb) ON CONFLICT (k) DO UPDATE
+          SET v = kv.v || EXCLUDED.v WHERE jsonb_array_length(kv.v) < ${L.MAX_ADMINS - 1}::int RETURNING k`;
+        if (!r.length) throw L.err(403, "Ikkinchi admin o'rni band.");
+        await L.say(owner, `✅ Ikkinchi admin parol bilan kirdi: <b>${L.esc(me[0].name)}</b>${user.username ? ' (@' + L.esc(user.username) + ')' : ''}\n\nTanimasangiz, darhol Usta → Sozlamalar → Ustalar bo'limida o'chiring va parolni almashtiring.`);
+      }
       return { session: L.makeSession(user.id, acc.pw) };
     }
     if (user.id !== owner) throw L.err(403, "Parolni faqat ilova egasi qo'yadi.");

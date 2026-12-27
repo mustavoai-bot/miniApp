@@ -132,9 +132,9 @@ async function tg(method, payload) {
   } catch { return { ok: false }; }
 }
 const appUrl = () => 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || 'localhost');
-const say = (chat, text, button) => chat ? tg('sendMessage', {
+const say = (chat, text, button, path = '') => chat ? tg('sendMessage', {
   chat_id: chat, text, parse_mode: 'HTML',
-  ...(button ? { reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl() } }]] } } : {}),
+  ...(button ? { reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl() + path } }]] } } : {}),
 }) : null;
 
 // Toshkent vaqti (UTC+5, yozgi vaqt yo'q)
