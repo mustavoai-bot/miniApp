@@ -109,7 +109,8 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const buzz=k=>{try{tg.HapticFeedback.notificationOccurred(k)}catch(e){}};
 const ask=t=>new Promise(r=>{if(inTg&&tg.showConfirm&&tg.isVersionAtLeast('6.2'))tg.showConfirm(t,r);else r(confirm(t))});
 let seq=0;
-async function load(){const q=++seq,r=await api('state');if(q===seq)S=r}
+const JOIN=new URLSearchParams(location.search).get('admin')==='1';
+async function load(){const q=++seq,r=await api('state',{join:JOIN});if(q===seq)S=r}
 async function run(fn){if(busyNow){toast('Bir soniya, yuklanmoqda…');return}busyNow=true;try{await fn()}catch(e){buzz('error');toast(e.message)}finally{busyNow=false}}
 
 /* bo'sh vaqtlar */
@@ -193,6 +194,7 @@ function mine(){
 const pwIn=(id,l,ac)=>`<label>${l}<input id="${id}" type="password" autocomplete="${ac}" maxlength="100" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`;
 const eye=`<label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px"><input type="checkbox" id="eye" style="width:22px;min-height:22px;margin:0">Parolni ko'rsatish</label><div id="pwe" class="err" role="alert" style="margin-top:0" hidden></div>`;
 function lock(){
+  if(S.canJoin) return `<h1>Admin</h1><p class="sub">Ikkinchi admin bo'lib kirish uchun parolni yozing</p><form id="pwf" class="card pad">${pwIn('pw','Parol','current-password')}${eye}<button class="btn">Kirish</button></form>`;
   const set=S.pwSet;
   return `<h1>Usta</h1><p class="sub">${set?'Kirish uchun parolni yozing':S.owner?"Bu bo'lim uchun yangi parol o'ylab toping":"Ilova egasi hali parol qo'ymagan. U parol qo'ygach, sizga aytadi."}</p>
   ${set||S.owner?`<form id="pwf" class="card pad">${set?pwIn('pw','Parol','current-password'):pwIn('pw','Yangi parol (kamida 6 ta belgi)','new-password')+pwIn('pw2','Parolni qaytaring','new-password')}${eye}<button class="btn">${set?'Kirish':"Parolni qo'yish"}</button></form>${set&&S.owner?`<p class="sub" style="margin-top:14px">Parol esdan chiqsa, botga /parol deb yozing.</p>`:''}`:''}`;
@@ -217,7 +219,7 @@ function cfgForm(){const c=edit;return `
   <h2>Ma'lumotlar</h2><div class="card pad"><label>Salon nomi<input data-k="title" maxlength="60" value="${esc(c.title)}"></label><label>Usta ismi<input data-k="barber" maxlength="60" value="${esc(c.barber)}"></label><label>Usta haqida<input data-k="about" maxlength="300" placeholder="Masalan: 5 yil tajriba" value="${esc(c.about)}"></label><label>Telefon<input data-k="phone" type="tel" placeholder="+998 90 123 45 67" value="${esc(c.phone)}"></label><label>Manzil<input data-k="address" maxlength="200" value="${esc(c.address)}"></label><label style="margin:0">Xarita havolasi<input data-k="mapUrl" type="url" placeholder="https://" value="${esc(c.mapUrl)}"></label></div>${hoursForm(c)}
   ${S.owner?`<h2>Parol</h2><form id="pwc" class="card pad">${pwIn('po','Hozirgi parol','current-password')}${pwIn('pw','Yangi parol (kamida 6 ta belgi)','new-password')}<button class="btn alt">Parolni almashtirish</button></form>`:''}
   <button class="btn alt" style="margin-top:14px" data-a="logout">Bo'limdan chiqish</button>
-  ${S.owner?`<h2>Ustalar <small>siz va yana 1 kishi</small></h2><div class="card">${(adm.team||[]).map(t=>`<div class="row"><span class="g">${esc(t.name)}</span><button class="btn alt sm" data-a="tdel" data-id="${t.id}">O'chirish</button></div>`).join('')}${(adm.team||[]).length?'':`<div class="pad"><p style="margin:0 0 12px;color:var(--mut)">Usta o'z telefonidan boshqarishi uchun unga havola yuboring. Havola bir marta ishlaydi va 24 soat amal qiladi.</p><button class="btn alt" data-a="invite">Ustaga havola yuborish</button></div>`}</div>`:''}`}
+  ${S.owner?`<h2>Ustalar <small>siz va yana 1 kishi</small></h2><div class="card">${(adm.team||[]).map(t=>`<div class="row"><span class="g">${esc(t.name)}</span><button class="btn alt sm" data-a="tdel" data-id="${t.id}">O'chirish</button></div>`).join('')}${(adm.team||[]).length?'':`<div class="pad"><p style="margin:0 0 12px;color:var(--mut)">Usta o'z telefonidan boshqarishi uchun unga havola yuboring. Havola bir marta ishlaydi va 24 soat amal qiladi. Yoki u botga /admin deb yozib, parol bilan kiradi.</p><button class="btn alt" data-a="invite">Ustaga havola yuborish</button></div>`}</div>`:''}`}
 function priceForm(){const c=edit;return `
   <h2>Xizmat va narxlar</h2><p class="sub">Narxni 0 qilsangiz, mijozga «Kelishiladi» deb chiqadi.</p>${c.services.map((s,i)=>`<div class="card pad" style="margin-bottom:10px"><label>Nomi<input data-s="${i}" data-f="name" maxlength="60" value="${esc(s.name)}"></label><div class="two"><label>Narx, so'm<input data-s="${i}" data-f="price" inputmode="numeric" value="${s.price}"></label><label>Daqiqa<input data-s="${i}" data-f="dur" inputmode="numeric" value="${s.dur}"></label></div><button class="btn alt sm" data-a="sdel" data-i="${i}">O'chirish</button></div>`).join('')}<button class="btn alt" data-a="sadd">Xizmat qo'shish</button>
   <button class="btn" style="margin-top:16px" data-a="csave">Saqlash</button>`}
@@ -231,11 +233,15 @@ function hoursForm(c){return `
 
 function render(keep){
   if(!S) return;
+  if(!document.activeElement||!app.contains(document.activeElement)||!keep)document.body.classList.remove('typing');
   document.title=S.cfg.title;
-  const T=[['home','Bron','home'],['stil','Stil','star'],['mine','Bronlarim','cal']]; if(S.admin)T.push(['admin','Usta','cut']);
+  const T=[['home','Bron','home'],['stil','Stil','star'],['mine','Bronlarim','cal']]; if(S.admin||S.canJoin)T.push(['admin','Usta','cut']);
   app.innerHTML={home,book,done,stil,mine,admin}[tab]();
   $('#nav').hidden=false;
-  $('#nav').innerHTML=T.map(([k,n,i])=>`<button data-a="tab" data-t="${k}" ${tab===k||(k==='home'&&(tab==='book'||tab==='done'))?'aria-current="page"':''}>${ic(i)}${n}</button>`).join('');
+  // Menyu tugmalari qayta yaratilmaydi: bosib turilgan tugma yo'qolib qolmasin
+  const nv=$('#nav'),key=T.map(t=>t[0]).join();
+  if(nv.dataset.key!==key){nv.dataset.key=key;nv.innerHTML=T.map(([k,n,i])=>`<button data-a="tab" data-t="${k}">${ic(i)}${n}</button>`).join('')}
+  for(const b of nv.children){const k=b.dataset.t;if(tab===k||(k==='home'&&(tab==='book'||tab==='done')))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
   if(!keep) scrollTo(0,0);
 }
 const go=t=>{tab=t;render()};
@@ -247,7 +253,13 @@ async function openAdmin(){
   try{await openDay(adm.day||S.now.day)}finally{adm.wait=false;if(tab==='admin')render(1)}
 }
 // Bo'lim darhol ochiladi, yangi ma'lumot orqa fonda keladi. Yozilayotgan maydonlar qayta chizilmaydi.
-function refresh(t){load().then(()=>{if(tab===t&&(t==='home'||t==='mine'))render(1)}).catch(()=>{})}
+let down=false;['pointerdown','touchstart'].forEach(n=>addEventListener(n,()=>{down=true},{passive:true,capture:true}));
+['pointerup','pointercancel','touchend','touchcancel'].forEach(n=>addEventListener(n,()=>setTimeout(()=>{down=false},350),{passive:true,capture:true}));
+function refresh(t){
+  const was=JSON.stringify([S.cfg,S.busy,S.mine,S.media,S.now.day]);
+  load().then(()=>{if(JSON.stringify([S.cfg,S.busy,S.mine,S.media,S.now.day])===was)return;
+    (function go(){if(tab!==t||(t!=='home'&&t!=='mine'))return;down?setTimeout(go,200):render(1)})()}).catch(()=>{});
+}
 
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(t.id==='nm')bk.name=t.value; if(t.id==='ph')bk.phone=t.value;
@@ -257,7 +269,11 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.h!=null&&t.value){let m=toMin(t.value);if(d.e==='1'&&m===0)m=1440;edit.hours[d.h][d.e]=m}
   if(d.on!=null){edit.hours[d.on]=t.checked?[480,1440]:null;render(1)}
 });
-document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const d=el.dataset;
+document.addEventListener('click',e=>{
+  let el=e.target.closest('[data-a]');
+  // Menyuning tugmalar orasidagi joyi bosilsa ham eng yaqin tugma ishlaydi
+  if(!el&&e.target.id==='nav')el=[...e.target.children].find(b=>e.clientX<=b.getBoundingClientRect().right)||e.target.lastElementChild;
+  if(!el)return;const d=el.dataset;
 ({
  tab(){if(d.t==='admin'){openAdmin().catch(e=>toast(e.message));return}go(d.t);refresh(d.t)},
  home(){bk.manual?run(openAdmin):go('home')},
@@ -273,7 +289,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
    bk.done={service:s.name,day:bk.day,start:bk.start};buzz('success');await load().catch(()=>{});go('done')})},
  mine(){go('mine')}, admin(){run(openAdmin)},
  map(){const u=S.cfg.mapUrl;inTg?tg.openLink(u):open(u,'_blank','noopener')},
- face(){face=d.f;render(1)},
+ face(){face=d.f;const x=$('.strip').scrollLeft;render(1);$('.strip').scrollLeft=x},
  style(){const s=STY[d.i],v=S.cfg.services.find(x=>x.name.toLowerCase().includes(s[6].toLowerCase()))||S.cfg.services[0];const f=nextFree(v.dur);startBook({style:s[0],service:v.id,day:f?f.day:null})},
  cancel(){run(async()=>{if(!await ask('Bron bekor qilinsinmi?'))return;await api('cancel',{id:+d.id});await load();render(1);toast('Bron bekor qilindi')})},
  aview(){adm.view=d.v;edit=clone(S.cfg);render();if(d.v==='cfg'&&S.owner)api('team').then(r=>{adm.team=r.team;if(tab==='admin'&&adm.view==='cfg')render(1)}).catch(()=>{})},
@@ -301,14 +317,14 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,id=f.id,b=f.querySelector('button'),was=b.textContent,box=f.querySelector('#pwe');
   const say=t=>{buzz('error');if(box&&box.isConnected){box.textContent=t;box.hidden=false}else toast(t)};
   if(b.disabled) return; if(box) box.hidden=true;
-  const pw=$('#pw').value, setting=id==='pwc'||!S.pwSet;
+  const pw=$('#pw').value, joining=!!S.canJoin,setting=!joining&&(id==='pwc'||!S.pwSet);
   if(!pw) return say('Parolni yozing.');
   if(setting&&pw.length<6) return say("Parol kamida 6 ta belgidan iborat bo'lsin.");
   if(id==='pwf'&&setting&&pw!==$('#pw2').value) return say('Ikki maydondagi parol bir xil emas.');
   b.disabled=true;b.textContent='Tekshirilmoqda…';
   try{
-    const r=await api(setting?'setPw':'login',id==='pwc'?{old:$('#po').value,pw}:{pw});
-    setSess(r.session);S.authed=true;S.pwSet=true;buzz('success');
+    const r=await api(setting?'setPw':'login',id==='pwc'?{old:$('#po').value,pw}:{pw,join:joining});
+    setSess(r.session);S.authed=true;S.pwSet=true;if(joining){S.canJoin=false;S.admin=true}buzz('success');
     if(id==='pwc'){if(tab==='admin')render(1);toast('Parol almashtirildi');return}
     toast(setting?"Parol qo'yildi":'Xush kelibsiz');await openAdmin();
   }catch(er){
@@ -399,7 +415,7 @@ function splash(){
 const intro=splash();
 intro.then(()=>S||new Promise(r=>{const i=setInterval(()=>{if(S||booted){clearInterval(i);r()}},60)})).then(()=>{const b=$('#splash');b.classList.add('out');setTimeout(()=>b.remove(),400)});
 let booted=false;
-async function boot(){try{await load();render()}catch(e){app.innerHTML=`<div class="card empty" style="margin-top:40px"><p>${esc(e.message)}</p><button class="btn" data-a="retry">Qayta urinish</button></div>`}booted=true}
+async function boot(){try{await load();if(JOIN){if(S.admin||S.canJoin)tab='admin';else toast(inTg?"Admin o'rni band yoki parol qo'yilmagan.":'Ilovani Telegram orqali oching.')}render();if(tab==='admin'&&S.authed)openAdmin().catch(e=>toast(e.message))}catch(e){app.innerHTML=`<div class="card empty" style="margin-top:40px"><p>${esc(e.message)}</p><button class="btn" data-a="retry">Qayta urinish</button></div>`}booted=true}
 boot();
 </script>
 </body>
