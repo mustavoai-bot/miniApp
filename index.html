@@ -162,7 +162,7 @@ function home(){
   <div><h1>${esc(c.title)}</h1><div style="margin:4px 0 12px;opacity:.9">${h?'Bugun '+hm(h[0])+'–'+hm(h[1]):'Bugun dam olish kuni'}</div><span class="pill ${o?'':'off'}">${o?'Hozir ochiq':'Hozir yopiq'}</span></div></section>
   <button class="btn" style="margin-top:14px" data-a="book" ${f?'':'disabled'}>Navbatga yozilish${f?` <span style="font-weight:400;font-size:15px">· ${rel(f.day).toLowerCase()} ${hm(f.start)}</span>`:''}</button>
   <h2>Usta</h2><div class="card"><div class="row"><span class="ava">${esc([...c.barber][0]||'U')}</span><span class="g"><b style="white-space:normal">${esc(c.barber)}</b>${c.about?`<small>${esc(c.about)}</small>`:''}</span></div>
-  ${c.phone?`<div class="row"><button class="btn alt sm" style="flex:1" data-a="call" data-p="${esc(c.phone)}" data-n="${esc(c.barber)}">Qo'ng'iroq: ${fone(c.phone)}</button></div>`:''}</div>
+  ${c.phone?`<div class="row"><button class="btn alt sm" style="flex:1" data-a="call" data-p="${esc(c.phone)}" data-n="${esc(c.barber)}">Ustaga qo'ng'iroq: ${fone(c.phone)}</button></div>`:''}</div>
   ${S.media.length?`<h2>Ishlarimiz <small>${S.media.length} ta</small></h2><div class="gal">${S.media.map((m,i)=>`<button data-a="view" data-i="${i}" aria-label="${m.kind==='video'?'Video':'Rasm'} ${i+1}">${thumb(m)}</button>`).join('')}</div>`:''}
   <h2>Narxlar</h2><div class="card">${c.services.map(s=>`<button class="row" data-a="svc" data-id="${esc(s.id)}"><span class="g">${esc(s.name)}<small>${s.dur} daqiqa</small></span><b>${money(s.price)}</b></button>`).join('')}</div>
   ${c.address?`<h2>Manzil</h2><div class="card"><div class="row"><span class="g">${esc(c.address)}</span>${c.mapUrl?`<button class="btn alt sm" data-a="map">Xarita</button>`:''}</div></div>`:''}
@@ -307,7 +307,7 @@ document.addEventListener('click',e=>{
    v.hidden=false},
  dial(){tg.openLink(location.origin+'/call.html#'+d.p.replace(/\D/g,''))},
  tgchat(){tg.openTelegramLink('https://t.me/'+d.p)},
- sendnum(){run(async()=>{el.disabled=true;try{await api('sendPhone',d.id?{id:+d.id}:{})}catch(x){el.disabled=false;throw x}closeView();toast('Raqam bot chatiga yuborildi');setTimeout(()=>{try{tg.close()}catch(e){}},1200)})},
+ sendnum(){run(async()=>{el.disabled=true;try{await api('sendPhone',d.id?{id:+d.id}:{})}catch(x){el.disabled=false;throw x}el.textContent='✓ Botga yuborildi';toast('Raqam bot chatiga ham yuborildi. Shu yerdan ham qo\'ng\'iroq qilishingiz mumkin.')})},
  copy(){const ok=()=>toast('Raqam nusxalandi');const old=()=>{const t=document.createElement('textarea');t.value=d.p;t.style.cssText='position:fixed;opacity:0';$('#view').append(t);t.select();const r=document.execCommand('copy');t.remove();r?ok():toast(d.p)};
    navigator.clipboard?navigator.clipboard.writeText(d.p).then(ok,old):old()},
  logout(){setSess('');S.authed=false;adm.rows=[];adm.view='day';adm.team=null;render()},
