@@ -50,7 +50,9 @@ function cleanConfig(c, old) {
   const mapUrl = t('mapUrl', 300);
   if (mapUrl && !/^https:\/\//.test(mapUrl)) throw L.err(400, 'Xarita havolasi https:// bilan boshlanishi kerak.');
   const phone = t('phone', 30);
-  return { title: t('title', 60) || old.title, barber: t('barber', 60) || old.barber, about: t('about', 300), phone: phone ? phoneOf(phone) : '', address: t('address', 200), mapUrl, hours, services, daysOff: old.daysOff };
+  const remindDays = Number(c.remindDays === undefined ? old.remindDays : c.remindDays);
+  if (![0, 20, 25].includes(remindDays)) throw L.err(400, "Eslatma 20 yoki 25 kun bo'lishi mumkin.");
+  return { title: t('title', 60) || old.title, barber: t('barber', 60) || old.barber, about: t('about', 300), phone: phone ? phoneOf(phone) : '', address: t('address', 200), mapUrl, hours, services, daysOff: old.daysOff, remindDays };
 }
 
 module.exports = L.handler(async (req) => {

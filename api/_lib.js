@@ -12,6 +12,8 @@ const DEFAULTS = {
   hours: Array.from({ length: 7 }, () => [480, 1440]),
   // Bir martalik dam olish kunlari: ['2026-12-31', ...]
   daysOff: [],
+  // Oxirgi tashrifdan necha kun keyin mijoz qayta chaqiriladi (0: o'chiq)
+  remindDays: 20,
   services: [
     { id: 's1', name: 'Soch olish', price: 60000, dur: 30 },
     { id: 's2', name: 'Fade / skin fade', price: 80000, dur: 40 },
@@ -48,6 +50,7 @@ async function schema(sql) {
     CONSTRAINT no_overlap EXCLUDE USING gist (slot WITH &&) WHERE (status <> 'cancelled')
   )`;
   await sql`CREATE TABLE IF NOT EXISTS media (id SERIAL PRIMARY KEY, url TEXT UNIQUE NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('image','video')), created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
+  await sql`CREATE TABLE IF NOT EXISTS nudges (uid BIGINT PRIMARY KEY, last_day TEXT NOT NULL DEFAULT '', n INTEGER NOT NULL DEFAULT 0, off BOOLEAN NOT NULL DEFAULT FALSE)`;
   await sql`CREATE INDEX IF NOT EXISTS bookings_day ON bookings(day)`;
   await sql`CREATE INDEX IF NOT EXISTS bookings_uid ON bookings(uid)`;
 }
@@ -133,7 +136,7 @@ async function tg(method, payload) {
 }
 const appUrl = () => 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || 'localhost');
 // Manzildagi v raqami telefon eski nusxani ochib qo'ymasligi uchun: ilova yangilanganda oshiriladi
-const VERSION = 8;
+const VERSION = 9;
 const pageUrl = (path) => appUrl() + '/?v=' + VERSION + (path || '');
 const callUrl = (phone) => appUrl() + '/call.html#' + String(phone).replace(/\D/g, '');
 // call: { text, phone } berilsa, xabar tagida qo'ng'iroq tugmasi ham chiqadi

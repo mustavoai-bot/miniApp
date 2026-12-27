@@ -31,6 +31,13 @@ module.exports = L.handler(async (req) => {
     else await L.say(m.chat.id, '🔐 Admin bo\'lib kirish uchun tugmani bosib, parolni yozing.', 'Admin bo\'lib kirish', '&admin=1');
     return;
   }
+  const mute = /^\/(stop|eslatma)\b/.exec(m.text || '');
+  if (mute) {
+    const off = mute[1] === 'stop';
+    await sql`INSERT INTO nudges (uid, off) VALUES (${m.from.id}, ${off}) ON CONFLICT (uid) DO UPDATE SET off = EXCLUDED.off`;
+    await L.say(m.chat.id, off ? "Soch oldirish eslatmalari o'chirildi. Bron xabarlari kelaveradi.\nQayta yoqish: /eslatma" : "🔔 Soch oldirish eslatmalari yoqildi. O'chirish: /stop");
+    return;
+  }
   // Parol esdan chiqsa: faqat egasi /parol yozib, uni bekor qiladi
   if (/^\/parol\b/.test(m.text || '') && m.from.id === (await L.ownerId(sql))) {
     await sql`DELETE FROM kv WHERE k = 'adminpw' OR k LIKE 'pwtry:%'`;
