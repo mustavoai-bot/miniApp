@@ -3,13 +3,15 @@ const crypto = require('crypto');
 
 const DEFAULTS = {
   title: 'Cando Barbershop',
-  barber: 'Usta',
+  barber: 'Sirojiddin',
   about: '',
   phone: '',
-  address: '',
+  address: "Jarqo'rg'on tumani, Nurli Diyor mahallasi",
   mapUrl: '',
   // Dushanbadan yakshanbagacha: [ochilish, yopilish] daqiqada, dam olish kuni null
-  hours: Array.from({ length: 7 }, () => [540, 1260]),
+  hours: Array.from({ length: 7 }, () => [480, 1440]),
+  // Bir martalik dam olish kunlari: ['2026-12-31', ...]
+  daysOff: [],
   services: [
     { id: 's1', name: 'Soch olish', price: 60000, dur: 30 },
     { id: 's2', name: 'Fade / skin fade', price: 80000, dur: 40 },
@@ -45,6 +47,7 @@ async function schema(sql) {
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT no_overlap EXCLUDE USING gist (slot WITH &&) WHERE (status <> 'cancelled')
   )`;
+  await sql`CREATE TABLE IF NOT EXISTS media (id SERIAL PRIMARY KEY, url TEXT UNIQUE NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('image','video')), created_at TIMESTAMPTZ NOT NULL DEFAULT now())`;
   await sql`CREATE INDEX IF NOT EXISTS bookings_day ON bookings(day)`;
   await sql`CREATE INDEX IF NOT EXISTS bookings_uid ON bookings(uid)`;
 }
@@ -79,6 +82,13 @@ async function ownerId(sql) {
   if (process.env.OWNER_ID) return Number(process.env.OWNER_ID);
   return (await getKv(sql, 'owner')) || 0;
 }
+
+// Ustalar: egasi va u havola bilan qo'shgan odamlar
+async function admins(sql) {
+  const o = await ownerId(sql);
+  return [...new Set([o, ...((await getKv(sql, 'admins')) || []).map((a) => a.id)])].filter(Boolean);
+}
+const sayAdmins = async (sql, text, button) => Promise.all((await admins(sql)).map((id) => say(id, text, button)));
 
 // Telegram Mini App imzosini tekshirish
 function verifyInit(initData) {
@@ -125,7 +135,7 @@ const OY = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust'
 const human = (day) => Number(day.slice(8)) + '-' + OY[Number(day.slice(5, 7)) - 1];
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const str = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
-const money = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' ') + " so'm";
+const money = (n) => !n ? 'narxi kelishiladi' : String(n).replace(/\B(?=(\d{3})+$)/g, ' ') + " so'm";
 
 const handler = (fn) => async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -136,4 +146,4 @@ const handler = (fn) => async (req, res) => {
   }
 };
 
-module.exports = { DEFAULTS, DAYS_AHEAD, STEP, useSql, db, err, getKv, setKv, config, ownerId, verifyInit, hookSecret, tg, say, appUrl, now, addDays, validDay, dow, abs, hm, human, esc, str, money, handler };
+module.exports = { DEFAULTS, DAYS_AHEAD, STEP, useSql, db, err, getKv, setKv, config, ownerId, admins, sayAdmins, verifyInit, hookSecret, tg, say, appUrl, now, addDays, validDay, dow, abs, hm, human, esc, str, money, handler };

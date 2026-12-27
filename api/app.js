@@ -1,4 +1,5 @@
 // Ilovaning barcha so'rovlari: POST { op, ... }, X-Init-Data sarlavhasi bilan.
+const crypto = require('crypto');
 const L = require('./_lib');
 
 function phoneOf(v) {
@@ -44,7 +45,7 @@ function cleanConfig(c, old) {
   const mapUrl = t('mapUrl', 300);
   if (mapUrl && !/^https:\/\//.test(mapUrl)) throw L.err(400, 'Xarita havolasi https:// bilan boshlanishi kerak.');
   const phone = t('phone', 30);
-  return { title: t('title', 60) || old.title, barber: t('barber', 60) || old.barber, about: t('about', 300), phone: phone ? phoneOf(phone) : '', address: t('address', 200), mapUrl, hours, services };
+  return { title: t('title', 60) || old.title, barber: t('barber', 60) || old.barber, about: t('about', 300), phone: phone ? phoneOf(phone) : '', address: t('address', 200), mapUrl, hours, services, daysOff: old.daysOff };
 }
 
 module.exports = L.handler(async (req) => {
@@ -58,14 +59,16 @@ module.exports = L.handler(async (req) => {
 
   if (b.op === 'state') {
     const owner = await L.ownerId(sql);
+    const isAdmin = !!user && (await L.admins(sql)).includes(user.id);
+    const media = await sql`SELECT id, url, kind FROM media ORDER BY id DESC LIMIT 60`;
     const busy = await sql`SELECT day, start, dur FROM bookings WHERE status <> 'cancelled' AND day BETWEEN ${now.day} AND ${last}`;
     const mine = user ? await sql`SELECT id, service, price, day, start, dur, status, phone FROM bookings WHERE uid = ${user.id} ORDER BY day DESC, start DESC LIMIT 30` : [];
-    return { cfg, now, days: L.DAYS_AHEAD, step: L.STEP, busy, mine, admin: !!user && user.id === owner, user: user ? { name: [user.first_name, user.last_name].filter(Boolean).join(' ') } : null };
+    return { cfg, now, days: L.DAYS_AHEAD, step: L.STEP, busy, mine, media, admin: isAdmin, owner: !!user && user.id === owner, user: user ? { name: [user.first_name, user.last_name].filter(Boolean).join(' ') } : null };
   }
 
   if (!user) throw L.err(401, 'Ilovani Telegram ichidagi bot orqali oching.');
   const owner = await L.ownerId(sql);
-  const admin = user.id === owner;
+  const admin = (await L.admins(sql)).includes(user.id);
   const needAdmin = () => { if (!admin) throw L.err(403, 'Bu bo\'lim faqat usta uchun.'); };
 
   if (b.op === 'book') {
@@ -78,6 +81,7 @@ module.exports = L.handler(async (req) => {
     const day = String(b.day), start = int(b.start, 0, 1439, 'Vaqt');
     if (!L.validDay(day) || day < now.day || day > last || (day === now.day && start <= now.min)) throw L.err(400, "Bu vaqt o'tib ketgan yoki hali ochilmagan.");
     const h = cfg.hours[L.dow(day)];
+    if (cfg.daysOff.includes(day)) throw L.err(400, 'Bu kun dam olish kuni.');
     if (!h || start < h[0] || start + s.dur > h[1] || (start - h[0]) % L.STEP) throw L.err(400, 'Bu vaqt ish vaqtiga kirmaydi.');
     if (!manual) {
       const [{ n }] = await sql`SELECT count(*)::int AS n FROM bookings WHERE uid = ${user.id} AND status = 'new' AND (day > ${now.day} OR (day = ${now.day} AND start > ${now.min}))`;
@@ -87,7 +91,7 @@ module.exports = L.handler(async (req) => {
     const line = `<b>${L.esc(s.name)}</b>\n📅 ${L.human(day)}, soat ${L.hm(start)}\n💵 ${L.money(s.price)}`;
     if (!manual) await Promise.all([
       L.say(user.id, `✅ Bron tasdiqlandi\n\n${line}${cfg.address ? '\n📍 ' + L.esc(cfg.address) : ''}`, 'Bronimni ko\'rish'),
-      L.say(owner, `🔔 Yangi bron\n\n${line}\n👤 ${L.esc(name)}\n📞 ${phone}`, 'Jadvalni ochish'),
+      L.sayAdmins(sql, `🔔 Yangi bron\n\n${line}\n👤 ${L.esc(name)}\n📞 ${phone}`, 'Jadvalni ochish'),
     ]);
     return { ok: true, id };
   }
@@ -100,8 +104,8 @@ module.exports = L.handler(async (req) => {
     if (!r.length) throw L.err(404, 'Faol bron topilmadi.');
     const x = r[0], when = `${L.esc(x.service)}, ${L.human(x.day)}, soat ${L.hm(x.start)}`;
     const uid = Number(x.uid);
-    if (admin && uid && uid !== owner) await L.say(uid, `❌ Usta broningizni bekor qildi:\n${when}\n\nBoshqa vaqt tanlashingiz mumkin.`, 'Qayta yozilish');
-    if (!admin) await L.say(owner, `❌ Mijoz bekor qildi:\n${when}\n👤 ${L.esc(x.name)} ${x.phone}`);
+    if (admin && uid && uid !== user.id) await L.say(uid, `❌ Usta broningizni bekor qildi:\n${when}\n\nBoshqa vaqt tanlashingiz mumkin.`, 'Qayta yozilish');
+    if (!admin) await L.sayAdmins(sql, `❌ Mijoz bekor qildi:\n${when}\n👤 ${L.esc(x.name)} ${x.phone}`);
     return { ok: true };
   }
 
@@ -124,6 +128,47 @@ module.exports = L.handler(async (req) => {
     const start = int(b.start, 0, 1439, 'Vaqt'), end = int(b.end, 1, 1440, 'Vaqt');
     if (!L.validDay(String(b.day)) || end <= start) throw L.err(400, "Vaqt oralig'i noto'g'ri.");
     await insert(sql, { uid: null, name: 'Band', phone: '', service: L.str(b.note, 60) || 'Tanaffus', price: 0, day: b.day, start, dur: end - start, status: 'block' });
+    return { ok: true };
+  }
+  if (b.op === 'dayoff') {
+    needAdmin();
+    const day = String(b.day);
+    if (!L.validDay(day)) throw L.err(400, "Kun noto'g'ri.");
+    const daysOff = cfg.daysOff.filter((d) => d !== day && d >= now.day);
+    if (b.on) daysOff.push(day);
+    const c = { ...cfg, daysOff: daysOff.sort() };
+    await L.setKv(sql, 'config', c);
+    return { cfg: c };
+  }
+  if (b.op === 'mediaAdd') {
+    needAdmin();
+    let u; try { u = new URL(b.url); } catch { throw L.err(400, "Fayl manzili noto'g'ri."); }
+    if (u.protocol !== 'https:' || !u.hostname.endsWith('.public.blob.vercel-storage.com') || !u.pathname.startsWith('/galereya/')) throw L.err(400, "Fayl manzili noto'g'ri.");
+    await sql`INSERT INTO media (url, kind) VALUES (${u.href}, ${b.kind === 'video' ? 'video' : 'image'}) ON CONFLICT (url) DO NOTHING`;
+    return { ok: true };
+  }
+  if (b.op === 'mediaDel') {
+    needAdmin();
+    const r = await sql`DELETE FROM media WHERE id = ${int(b.id, 1, 2147483647, 'Fayl')} RETURNING url`;
+    if (r.length) await require('@vercel/blob').del(r[0].url).catch((e) => console.error(e));
+    return { ok: true };
+  }
+  const needOwner = () => { if (user.id !== owner) throw L.err(403, "Ustalarni faqat ilova egasi boshqaradi."); };
+  if (b.op === 'team') {
+    needOwner();
+    return { team: (await L.getKv(sql, 'admins')) || [] };
+  }
+  if (b.op === 'invite') {
+    needOwner();
+    const code = crypto.randomBytes(12).toString('hex');
+    await L.setKv(sql, 'invite', { code, until: Date.now() + 864e5 });
+    const me = await L.tg('getMe', {});
+    if (!me.ok) throw L.err(502, 'Telegram javob bermadi. Qayta urining.');
+    return { link: `https://t.me/${me.result.username}?start=usta_${code}` };
+  }
+  if (b.op === 'teamDel') {
+    needOwner();
+    await L.setKv(sql, 'admins', ((await L.getKv(sql, 'admins')) || []).filter((a) => a.id !== Number(b.id)));
     return { ok: true };
   }
   if (b.op === 'config') {
