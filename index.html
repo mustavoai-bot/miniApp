@@ -92,14 +92,16 @@ const icon={home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',star:'<path d="M12 3
 const ic=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${icon[k]}</svg>`;
 
 let S=null, tab='home', bk={}, adm={day:null,rows:[],view:'day'}, edit=null, busyNow=false;
+let sess='';try{sess=localStorage.getItem('barber_admin')||''}catch(e){}
+const setSess=s=>{sess=s;try{s?localStorage.setItem('barber_admin',s):localStorage.removeItem('barber_admin')}catch(e){}};
 let me={}; try{me=JSON.parse(localStorage.getItem('barber_me')||'{}')}catch(e){}
 
 async function api(op,data={}){
   let r;
-  try{r=await fetch('/api/app',{method:'POST',headers:{'Content-Type':'application/json','X-Init-Data':tg?tg.initData:''},body:JSON.stringify({op,...data})})}
+  try{r=await fetch('/api/app',{method:'POST',headers:{'Content-Type':'application/json','X-Init-Data':tg?tg.initData:'','X-Admin':sess},body:JSON.stringify({op,...data})})}
   catch(e){throw new Error("Internet yo'q. Qayta urinib ko'ring.")}
   const j=await r.json().catch(()=>({error:'Server javob bermadi.'}));
-  if(!r.ok) throw new Error(j.error||'Xatolik'); return j;
+  if(!r.ok){if(j.code==='pw'&&S){S.authed=false;setSess('');go('admin')}throw new Error(j.error||'Xatolik')} return j;
 }
 let tt; function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('show'),3200)}
 const buzz=k=>{try{tg.HapticFeedback.notificationOccurred(k)}catch(e){}};
@@ -185,7 +187,14 @@ function mine(){
   ${up.map(b=>`<div class="card" style="margin-bottom:12px"><div class="row"><span class="g"><b style="font-size:19px">${rel(b.day)}, ${hm(b.start)}</b><small>${esc(b.service)} · ${b.dur} daqiqa</small></span><b>${money(b.price)}</b></div><div class="acts"><button class="btn alt sm" data-a="cancel" data-id="${b.id}">Bekor qilish</button></div></div>`).join('')||`<div class="card empty"><p>Bir daqiqada navbatga yoziling.</p><button class="btn" data-a="book">Navbatga yozilish</button></div>`}
   ${old.length?`<h2>Tarix</h2><div class="card">${old.map(b=>`<div class="row"><span class="g">${esc(b.service)}<small>${human(b.day)}, ${hm(b.start)}</small></span><span class="pill ${b.status==='cancelled'?'off':'mute'}">${b.status==='cancelled'?'Bekor':"O'tgan"}</span></div>`).join('')}</div>`:''}`;
 }
+const pwIn=(id,l,ac)=>`<label>${l}<input id="${id}" type="password" autocomplete="${ac}" maxlength="100"></label>`;
+function lock(){
+  const set=S.pwSet;
+  return `<h1>Usta</h1><p class="sub">${set?'Kirish uchun parolni yozing':S.owner?"Bu bo'lim uchun yangi parol o'ylab toping":"Ilova egasi hali parol qo'ymagan. U parol qo'ygach, sizga aytadi."}</p>
+  ${set||S.owner?`<form id="pwf" class="card pad">${set?pwIn('pw','Parol','current-password'):pwIn('pw','Yangi parol (kamida 6 ta belgi)','new-password')+pwIn('pw2','Parolni qaytaring','new-password')}<button class="btn">${set?'Kirish':"Parolni qo'yish"}</button></form>${set&&S.owner?`<p class="sub" style="margin-top:14px">Parol esdan chiqsa, botga /parol deb yozing.</p>`:''}`:''}`;
+}
 function admin(){
+  if(!S.authed) return lock();
   const v=adm.view, head=`<h1>Usta</h1><div class="strip" style="margin-top:10px;flex-wrap:wrap">${[['day','Jadval'],['price','Narxlar'],['media','Rasm va video'],['cfg','Sozlamalar']].map(([k,n])=>`<button class="chip ${v===k?'on':''}" data-a="aview" data-v="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div>`;
   if(v==='cfg') return head+cfgForm();
   if(v==='price') return head+priceForm();
@@ -201,7 +210,9 @@ function admin(){
 }
 function cfgForm(){const c=edit;return `
   <h2>Ma'lumotlar</h2><div class="card pad"><label>Salon nomi<input data-k="title" maxlength="60" value="${esc(c.title)}"></label><label>Usta ismi<input data-k="barber" maxlength="60" value="${esc(c.barber)}"></label><label>Usta haqida<input data-k="about" maxlength="300" placeholder="Masalan: 5 yil tajriba" value="${esc(c.about)}"></label><label>Telefon<input data-k="phone" type="tel" placeholder="+998 90 123 45 67" value="${esc(c.phone)}"></label><label>Manzil<input data-k="address" maxlength="200" value="${esc(c.address)}"></label><label style="margin:0">Xarita havolasi<input data-k="mapUrl" type="url" placeholder="https://" value="${esc(c.mapUrl)}"></label></div>${hoursForm(c)}
-  ${S.owner?`<h2>Ustalar</h2><div class="card">${(adm.team||[]).map(t=>`<div class="row"><span class="g">${esc(t.name)}</span><button class="btn alt sm" data-a="tdel" data-id="${t.id}">O'chirish</button></div>`).join('')}<div class="pad"><p style="margin:0 0 12px;color:var(--mut)">Usta o'z telefonidan boshqarishi uchun unga havola yuboring. Havola bir marta ishlaydi va 24 soat amal qiladi.</p><button class="btn alt" data-a="invite">Ustaga havola yuborish</button></div></div>`:''}`}
+  ${S.owner?`<h2>Parol</h2><form id="pwc" class="card pad">${pwIn('po','Hozirgi parol','current-password')}${pwIn('pw','Yangi parol (kamida 6 ta belgi)','new-password')}<button class="btn alt">Parolni almashtirish</button></form>`:''}
+  <button class="btn alt" style="margin-top:14px" data-a="logout">Bo'limdan chiqish</button>
+  ${S.owner?`<h2>Ustalar <small>siz va yana 1 kishi</small></h2><div class="card">${(adm.team||[]).map(t=>`<div class="row"><span class="g">${esc(t.name)}</span><button class="btn alt sm" data-a="tdel" data-id="${t.id}">O'chirish</button></div>`).join('')}${(adm.team||[]).length?'':`<div class="pad"><p style="margin:0 0 12px;color:var(--mut)">Usta o'z telefonidan boshqarishi uchun unga havola yuboring. Havola bir marta ishlaydi va 24 soat amal qiladi.</p><button class="btn alt" data-a="invite">Ustaga havola yuborish</button></div>`}</div>`:''}`}
 function priceForm(){const c=edit;return `
   <h2>Xizmat va narxlar</h2><p class="sub">Narxni 0 qilsangiz, mijozga «Kelishiladi» deb chiqadi.</p>${c.services.map((s,i)=>`<div class="card pad" style="margin-bottom:10px"><label>Nomi<input data-s="${i}" data-f="name" maxlength="60" value="${esc(s.name)}"></label><div class="two"><label>Narx, so'm<input data-s="${i}" data-f="price" inputmode="numeric" value="${s.price}"></label><label>Daqiqa<input data-s="${i}" data-f="dur" inputmode="numeric" value="${s.dur}"></label></div><button class="btn alt sm" data-a="sdel" data-i="${i}">O'chirish</button></div>`).join('')}<button class="btn alt" data-a="sadd">Xizmat qo'shish</button>
   <button class="btn" style="margin-top:16px" data-a="csave">Saqlash</button>`}
@@ -225,7 +236,7 @@ function render(keep){
 const go=t=>{tab=t;render()};
 function startBook(x={}){bk={name:me.name??(S.user?S.user.name:''),phone:me.phone??'',...x};go('book')}
 async function openDay(d){adm.day=d;const r=await api('day',{day:d});adm.rows=r.rows;adm.month=r.month}
-async function openAdmin(){edit=structuredClone(S.cfg);await openDay(adm.day||S.now.day);go('admin')}
+async function openAdmin(){if(!S.authed)return go('admin');edit=structuredClone(S.cfg);await openDay(adm.day||S.now.day);go('admin')}
 
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(t.id==='nm')bk.name=t.value; if(t.id==='ph')bk.phone=t.value;
@@ -257,6 +268,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  aview(){adm.view=d.v;edit=structuredClone(S.cfg);render();if(d.v==='cfg'&&S.owner)api('team').then(r=>{adm.team=r.team;if(tab==='admin'&&adm.view==='cfg')render(1)}).catch(()=>{})},
  view(){const m=S.media[d.i],v=$('#view');v.innerHTML=`<button data-a="vclose" aria-label="Yopish">×</button>`+(m.kind==='video'?`<video src="${esc(m.url)}" controls autoplay playsinline></video>`:`<img src="${esc(m.url)}" alt="">`);v.hidden=false;v.firstChild.focus()},
  vclose(){closeView()},
+ logout(){setSess('');S.authed=false;adm.rows=[];adm.view='day';adm.team=null;render()},
  mdel(){run(async()=>{if(!await ask("O'chirilsinmi?"))return;await api('mediaDel',{id:+d.id});await load();render(1)})},
  dayoff(){run(async()=>{const on=!S.cfg.daysOff.includes(adm.day),n=adm.rows.filter(x=>x.status==='new').length;
    if(on&&n&&!await ask(`Bu kunda ${n} ta bron bor. Ular o'zi bekor bo'lmaydi. Baribir dam olish kuni qilinsinmi?`))return;
@@ -274,6 +286,11 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  csave(){run(async()=>{const r=await api('config',{cfg:edit});S.cfg=r.cfg;edit=structuredClone(r.cfg);render(1);buzz('success');toast('Saqlandi')})},
  retry(){boot()}
 })[d.a]()});
+document.addEventListener('submit',e=>{e.preventDefault();const id=e.target.id;run(async()=>{
+  const pw=$('#pw').value;
+  if(id==='pwc'){const r=await api('setPw',{old:$('#po').value,pw});setSess(r.session);render(1);toast('Parol almashtirildi');return}
+  if(!S.pwSet&&pw!==$('#pw2').value)throw new Error('Parollar bir xil emas.');
+  const r=await api(S.pwSet?'login':'setPw',{pw});setSess(r.session);await load();buzz('success');await openAdmin()})});
 function closeView(){const v=$('#view');v.hidden=true;v.innerHTML=''}
 addEventListener('keydown',e=>{if(e.key==='Escape')closeView()});
 
@@ -296,12 +313,12 @@ async function uploadAll(files){
         if(!video&&!f.type.startsWith('image/'))throw new Error('Faqat rasm yoki video tanlang.');
         if(video&&f.size>50*1048576)throw new Error('Video 50 MB dan katta.');
         const body=video?f:await shrink(f),type=video?({mov:'video/quicktime',webm:'video/webm',mp4:'video/mp4'}[ext]):'image/jpeg';
-        const r=await blobUpload(`galereya/${Date.now()}.${ext}`,body,{access:'public',handleUploadUrl:'/api/upload',headers:{'X-Init-Data':tg?tg.initData:''},contentType:type,multipart:body.size>8*1048576,onUploadProgress:p=>{const e=$('#upp');if(e)e.value=p.percentage}});
+        const r=await blobUpload(`galereya/${Date.now()}.${ext}`,body,{access:'public',handleUploadUrl:'/api/upload',headers:{'X-Init-Data':tg?tg.initData:'','X-Admin':sess},contentType:type,multipart:body.size>8*1048576,onUploadProgress:p=>{const e=$('#upp');if(e)e.value=p.percentage}});
         await api('mediaAdd',{url:r.url,kind:video?'video':'image'});ok++;
       }catch(e){console.error(e);bad=/^Vercel Blob|token/i.test(e.message)?"Fayl yuklanmadi. Qayta urinib ko'ring.":e.message}
     }
   }catch(e){bad=e.message}
-  adm.up=null;await load().catch(()=>{});if(tab==='admin')render(1);
+  adm.up=null;await load().catch(()=>{});if(tab==='admin'&&S.authed)render(1);
   toast(bad?(ok?`${ok} ta yuklandi. `:'')+bad:`${ok} ta fayl qo'shildi`);
 }
 document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files.length&&!adm.up)uploadAll([...e.target.files])});
