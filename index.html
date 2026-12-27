@@ -52,7 +52,7 @@ input,select,textarea{display:block;width:100%;margin-top:5px;min-height:48px;bo
 .sty button{padding:12px;display:flex;flex-direction:column;gap:2px}.sty svg{width:100%;height:130px;background:#f3f3f7;border-radius:14px;margin-bottom:8px}.sty small{color:var(--mut)}
 .empty{text-align:center;color:var(--mut);padding:30px 20px}
 .err{background:#ffe6e9;color:#a81528;border-radius:14px;padding:11px 14px;margin:12px 0}
-#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16161a;color:#fff;border-radius:16px;padding:12px 18px;max-width:calc(100% - 40px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}#toast.show{opacity:1}
+#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16161a;color:#fff;border-radius:16px;padding:12px 18px;max-width:calc(100% - 40px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:25}#toast.show{opacity:1}
 .back{color:#c01f33;font-weight:600;min-height:44px;padding:0 4px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -63,6 +63,7 @@ input,select,textarea{display:block;width:100%;margin-top:5px;min-height:48px;bo
 #view{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-items:center}
 #view[hidden]{display:none}#view img,#view video{max-width:100vw;max-height:100vh}
 #view button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:50%;background:rgba(40,40,44,.85);color:#fff;font-size:26px;text-align:center;z-index:1}
+#view .call{background:#fff;color:var(--ink);border-radius:26px;padding:24px 20px;width:min(360px,calc(100vw - 32px));display:grid;gap:10px;text-align:center}#view .call button,#view .call a{position:static;width:100%;height:auto;border-radius:99px;font-size:17px;background:#efeff3;color:var(--ink)}#view .call [data-a=dial],#view .call a{background:#e8253a;color:#fff}.num{font-size:25px;font-weight:650;margin-bottom:8px;user-select:all;-webkit-user-select:all}
 progress{width:100%;height:10px;accent-color:#e8253a}
 #splash{position:fixed;inset:0;z-index:30;background:linear-gradient(#6a9ab8,#2e7391 62%,#115a78);transition:opacity .35s}
 #splash.out{opacity:0;pointer-events:none}#splash canvas{width:100%;height:100%;display:block}
@@ -81,6 +82,7 @@ if(tg){tg.ready();tg.expand();try{tg.disableVerticalSwipes()}catch(e){}try{tg.se
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>!n?'Kelishiladi':String(n).replace(/\B(?=(\d{3})+$)/g,' ')+" so'm";
+const fone=p=>esc(String(p).replace(/^\+(\d{3})(\d{2})(\d{3})(\d{2})(\d{2})$/,'+$1 $2 $3 $4 $5'));
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const toMin=v=>{const [a,b]=String(v).split(':').map(Number);return a*60+b};
 const OY=['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
@@ -160,7 +162,7 @@ function home(){
   <div><h1>${esc(c.title)}</h1><div style="margin:4px 0 12px;opacity:.9">${h?'Bugun '+hm(h[0])+'–'+hm(h[1]):'Bugun dam olish kuni'}</div><span class="pill ${o?'':'off'}">${o?'Hozir ochiq':'Hozir yopiq'}</span></div></section>
   <button class="btn" style="margin-top:14px" data-a="book" ${f?'':'disabled'}>Navbatga yozilish${f?` <span style="font-weight:400;font-size:15px">· ${rel(f.day).toLowerCase()} ${hm(f.start)}</span>`:''}</button>
   <h2>Usta</h2><div class="card"><div class="row"><span class="ava">${esc([...c.barber][0]||'U')}</span><span class="g"><b style="white-space:normal">${esc(c.barber)}</b>${c.about?`<small>${esc(c.about)}</small>`:''}</span></div>
-  ${c.phone?`<div class="row"><a class="btn alt sm" style="flex:1" href="tel:${esc(c.phone)}">Qo'ng'iroq: ${esc(c.phone)}</a></div>`:''}</div>
+  ${c.phone?`<div class="row"><button class="btn alt sm" style="flex:1" data-a="call" data-p="${esc(c.phone)}" data-n="${esc(c.barber)}">Qo'ng'iroq: ${fone(c.phone)}</button></div>`:''}</div>
   ${S.media.length?`<h2>Ishlarimiz <small>${S.media.length} ta</small></h2><div class="gal">${S.media.map((m,i)=>`<button data-a="view" data-i="${i}" aria-label="${m.kind==='video'?'Video':'Rasm'} ${i+1}">${thumb(m)}</button>`).join('')}</div>`:''}
   <h2>Narxlar</h2><div class="card">${c.services.map(s=>`<button class="row" data-a="svc" data-id="${esc(s.id)}"><span class="g">${esc(s.name)}<small>${s.dur} daqiqa</small></span><b>${money(s.price)}</b></button>`).join('')}</div>
   ${c.address?`<h2>Manzil</h2><div class="card"><div class="row"><span class="g">${esc(c.address)}</span>${c.mapUrl?`<button class="btn alt sm" data-a="map">Xarita</button>`:''}</div></div>`:''}
@@ -188,7 +190,7 @@ function mine(){
   const up=S.mine.filter(upcoming).reverse(),old=S.mine.filter(b=>!upcoming(b));
   return `<h1>Bronlarim</h1><p class="sub">${up.length?up.length+' ta faol bron':"Faol bron yo'q"}</p>
   ${!inTg?`<div class="err">Bronlar Telegram ichida ko'rinadi. Ilovani bot orqali oching.</div>`:''}
-  ${up.map(b=>`<div class="card" style="margin-bottom:12px"><div class="row"><span class="g"><b style="font-size:19px">${rel(b.day)}, ${hm(b.start)}</b><small>${esc(b.service)} · ${b.dur} daqiqa</small></span><b>${money(b.price)}</b></div><div class="acts"><button class="btn alt sm" data-a="cancel" data-id="${b.id}">Bekor qilish</button></div></div>`).join('')||`<div class="card empty"><p>Bir daqiqada navbatga yoziling.</p><button class="btn" data-a="book">Navbatga yozilish</button></div>`}
+  ${up.map(b=>`<div class="card" style="margin-bottom:12px"><div class="row"><span class="g"><b style="font-size:19px">${rel(b.day)}, ${hm(b.start)}</b><small>${esc(b.service)} · ${b.dur} daqiqa</small></span><b>${money(b.price)}</b></div><div class="acts"><button class="btn alt sm" data-a="cancel" data-id="${b.id}">Bekor qilish</button>${S.cfg.phone?`<button class="btn alt sm" data-a="call" data-p="${esc(S.cfg.phone)}" data-n="${esc(S.cfg.barber)}">Ustaga qo'ng'iroq</button>`:''}</div></div>`).join('')||`<div class="card empty"><p>Bir daqiqada navbatga yoziling.</p><button class="btn" data-a="book">Navbatga yozilish</button></div>`}
   ${old.length?`<h2>Tarix</h2><div class="card">${old.map(b=>`<div class="row"><span class="g">${esc(b.service)}<small>${human(b.day)}, ${hm(b.start)}</small></span><span class="pill ${b.status==='cancelled'?'off':'mute'}">${b.status==='cancelled'?'Bekor':"O'tgan"}</span></div>`).join('')}</div>`:''}`;
 }
 const pwIn=(id,l,ac)=>`<label>${l}<input id="${id}" type="password" autocomplete="${ac}" maxlength="100" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`;
@@ -209,8 +211,9 @@ function admin(){
   if(v==='media') return head+mediaForm();
   const off=S.cfg.daysOff.includes(adm.day), r=adm.rows, sum=r.filter(x=>x.status!=='block').reduce((a,x)=>a+x.price,0);
   return head+`<div class="strip" style="margin-top:8px">${days().map(d=>`<button class="day ${d===adm.day?'on':''}" data-a="aday" data-d="${d}" aria-pressed="${d===adm.day}">${d===S.now.day?'Bugun':HQ[dow(d)]}<b>${+d.slice(8)}</b>${S.cfg.daysOff.includes(d)?'dam':S.busy.filter(x=>x.day===d).length||'–'}</button>`).join('')}</div>
+  ${S.cfg.phone?'':`<form id="phf" class="card pad" style="margin-top:14px"><b>Telefon raqamingizni yozing</b><p style="margin:4px 0 12px;color:var(--mut)">Raqam yozilmaguncha mijozlar sizga qo'ng'iroq qila olmaydi.</p><label><input id="phn" type="tel" inputmode="tel" autocomplete="tel" aria-label="Telefon" placeholder="+998 90 123 45 67"></label><button class="btn">Saqlash</button></form>`}
   <h2>${rel(adm.day)} <small>${r.filter(x=>x.status!=='block').length} ta mijoz · ${money(sum)}</small></h2>
-  ${r.map(b=>`<div class="card" style="margin-bottom:10px"><div class="row"><b style="font-size:18px">${hm(b.start)}<small>${hm(b.start+b.dur)}</small></b><span class="g">${esc(b.status==='block'?b.service:b.name)}<small>${b.status==='block'?'Yopilgan vaqt':esc(b.service)+' · '+money(b.price)}</small></span>${b.status==='done'?'<span class="pill">Bajarildi</span>':''}</div>${b.status!=='done'?`<div class="acts">${b.status==='new'?`<button class="btn sm" data-a="adone" data-id="${b.id}">Bajarildi</button>`:''}${b.phone?`<a class="btn alt sm" href="tel:${esc(b.phone)}">Qo'ng'iroq</a>`:''}<button class="btn alt sm" data-a="acancel" data-id="${b.id}">${b.status==='block'?'Ochish':'Bekor'}</button></div>`:''}</div>`).join('')||`<div class="card empty">${off?'Dam olish kuni. Mijozlar yozila olmaydi.':"Bu kunga hali bron yo'q."}</div>`}
+  ${r.map(b=>`<div class="card" style="margin-bottom:10px"><div class="row"><b style="font-size:18px">${hm(b.start)}<small>${hm(b.start+b.dur)}</small></b><span class="g">${esc(b.status==='block'?b.service:b.name)}<small>${b.status==='block'?'Yopilgan vaqt':esc(b.service)+' · '+money(b.price)+(b.phone?'<br>'+fone(b.phone):'')}</small></span>${b.status==='done'?'<span class="pill">Bajarildi</span>':''}</div>${b.status!=='done'?`<div class="acts">${b.status==='new'?`<button class="btn sm" data-a="adone" data-id="${b.id}">Bajarildi</button>`:''}${b.phone?`<button class="btn alt sm" data-a="call" data-id="${b.id}" data-p="${esc(b.phone)}" data-n="${esc(b.name)}">Qo'ng'iroq</button>`:''}<button class="btn alt sm" data-a="acancel" data-id="${b.id}">${b.status==='block'?'Ochish':'Bekor'}</button></div>`:''}</div>`).join('')||`<div class="card empty">${off?'Dam olish kuni. Mijozlar yozila olmaydi.':"Bu kunga hali bron yo'q."}</div>`}
   ${off?'':`<button class="btn" style="margin-top:8px" data-a="manual">Mijoz qo'shish</button>`}
   <button class="btn alt" style="margin-top:10px" data-a="dayoff">${off?'Ish kuniga qaytarish':'Bu kunni dam olish kuni qilish'}</button>
   <h2>Vaqtni yopish</h2><div class="card pad"><div class="two"><label>Dan<input id="bs" type="time" value="13:00"></label><label>Gacha<input id="be" type="time" value="14:00"></label></div><label>Sabab<input id="bn" maxlength="60" placeholder="Tushlik"></label><button class="btn alt" data-a="block">Yopish</button></div>
@@ -296,6 +299,17 @@ document.addEventListener('click',e=>{
  aview(){adm.view=d.v;edit=clone(S.cfg);render();if(d.v==='cfg'&&S.owner)api('team').then(r=>{adm.team=r.team;if(tab==='admin'&&adm.view==='cfg')render(1)}).catch(()=>{})},
  view(){const m=S.media[d.i],v=$('#view');v.innerHTML=`<button data-a="vclose" aria-label="Yopish">×</button>`+(m.kind==='video'?`<video src="${esc(m.url)}" controls autoplay playsinline></video>`:`<img src="${esc(m.url)}" alt="">`);v.hidden=false;v.firstChild.focus()},
  vclose(){closeView()},
+ call(){const v=$('#view'),p=d.p,ios=inTg&&/ios|macos/.test(tg.platform||'');
+   v.innerHTML=`<div class="call"><h2 style="margin:0;display:block">${esc(d.n)}</h2><div class="num">${fone(p)}</div>
+   ${ios?`<button class="btn" data-a="dial" data-p="${esc(p)}">Qo'ng'iroq qilish</button>`:`<a class="btn" href="tel:${esc(p)}">Qo'ng'iroq qilish</a>`}
+   ${inTg?`<button class="btn alt" data-a="sendnum" data-id="${d.id||''}">Raqamni botga yuborish</button><button class="btn alt" data-a="tgchat" data-p="${esc(p)}">Telegramda yozish</button>`:''}
+   <button class="btn alt" data-a="copy" data-p="${esc(p)}">Raqamni nusxalash</button><button class="btn alt" data-a="vclose">Yopish</button></div>`;
+   v.hidden=false},
+ dial(){tg.openLink(location.origin+'/call.html#'+d.p.replace(/\D/g,''))},
+ tgchat(){tg.openTelegramLink('https://t.me/'+d.p)},
+ sendnum(){run(async()=>{el.disabled=true;try{await api('sendPhone',d.id?{id:+d.id}:{})}catch(x){el.disabled=false;throw x}closeView();toast('Raqam bot chatiga yuborildi');setTimeout(()=>{try{tg.close()}catch(e){}},1200)})},
+ copy(){const ok=()=>toast('Raqam nusxalandi');const old=()=>{const t=document.createElement('textarea');t.value=d.p;t.style.cssText='position:fixed;opacity:0';$('#view').append(t);t.select();const r=document.execCommand('copy');t.remove();r?ok():toast(d.p)};
+   navigator.clipboard?navigator.clipboard.writeText(d.p).then(ok,old):old()},
  logout(){setSess('');S.authed=false;adm.rows=[];adm.view='day';adm.team=null;render()},
  mdel(){run(async()=>{if(!await ask("O'chirilsinmi?"))return;await api('mediaDel',{id:+d.id});await load();render(1)})},
  dayoff(){run(async()=>{const on=!S.cfg.daysOff.includes(adm.day),n=adm.rows.filter(x=>x.status==='new').length;
@@ -315,6 +329,7 @@ document.addEventListener('click',e=>{
  retry(){boot()}
 })[d.a]()});
 document.addEventListener('submit',async e=>{
+  if(e.target.id==='phf'){e.preventDefault();return run(async()=>{const r=await api('config',{cfg:{...S.cfg,phone:$('#phn').value}});if(!r.cfg.phone)throw new Error('Raqamni yozing.');S.cfg=r.cfg;edit=clone(r.cfg);render(1);toast('Raqam saqlandi')})}
   e.preventDefault();const f=e.target,id=f.id,b=f.querySelector('button'),was=b.textContent,box=f.querySelector('#pwe');
   const say=t=>{buzz('error');if(box&&box.isConnected){box.textContent=t;box.hidden=false}else toast(t)};
   if(b.disabled) return; if(box) box.hidden=true;
