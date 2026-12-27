@@ -166,6 +166,20 @@ module.exports = L.handler(async (req) => {
     return { ok: true };
   }
 
+  // Raqamni bot chatiga yuboradi: Telegram xabaridagi raqamni bossa, telefon qo'ng'iroq qiladi
+  if (b.op === 'sendPhone') {
+    let name, phone;
+    if (b.id) {
+      needAdmin();
+      const r = await sql`SELECT name, phone FROM bookings WHERE id = ${int(b.id, 1, 2147483647, 'Bron')}`;
+      if (r.length) ({ name, phone } = r[0]);
+    } else { name = cfg.barber; phone = cfg.phone; }
+    if (!phone) throw L.err(404, 'Telefon raqami yozilmagan.');
+    const m = await L.say(user.id, `📞 <b>${L.esc(name)}</b>\n${phone}\n\nQo'ng'iroq qilish uchun raqamni bosing.`);
+    if (!m || !m.ok) throw L.err(502, "Bot xabar yubora olmadi. Avval botga /start deb yozing.");
+    return { ok: true };
+  }
+
   if (b.op === 'day') {
     needAdmin();
     if (!L.validDay(String(b.day))) throw L.err(400, 'Kun noto\'g\'ri.');

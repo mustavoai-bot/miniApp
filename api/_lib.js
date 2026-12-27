@@ -133,7 +133,7 @@ async function tg(method, payload) {
 }
 const appUrl = () => 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || 'localhost');
 // Manzildagi v raqami telefon eski nusxani ochib qo'ymasligi uchun: ilova yangilanganda oshiriladi
-const VERSION = 6;
+const VERSION = 7;
 const pageUrl = (path) => appUrl() + '/?v=' + VERSION + (path || '');
 const say = (chat, text, button, path = '') => chat ? tg('sendMessage', {
   chat_id: chat, text, parse_mode: 'HTML',
