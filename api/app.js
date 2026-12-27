@@ -59,24 +59,58 @@ module.exports = L.handler(async (req) => {
 
   if (b.op === 'state') {
     const owner = await L.ownerId(sql);
-    const isAdmin = !!user && (await L.admins(sql)).includes(user.id);
+    const acc = await L.access(sql, user, req.headers['x-admin']);
     const media = await sql`SELECT id, url, kind FROM media ORDER BY id DESC LIMIT 60`;
     const busy = await sql`SELECT day, start, dur FROM bookings WHERE status <> 'cancelled' AND day BETWEEN ${now.day} AND ${last}`;
     const mine = user ? await sql`SELECT id, service, price, day, start, dur, status, phone FROM bookings WHERE uid = ${user.id} ORDER BY day DESC, start DESC LIMIT 30` : [];
-    return { cfg, now, days: L.DAYS_AHEAD, step: L.STEP, busy, mine, media, admin: isAdmin, owner: !!user && user.id === owner, user: user ? { name: [user.first_name, user.last_name].filter(Boolean).join(' ') } : null };
+    return { cfg, now, days: L.DAYS_AHEAD, step: L.STEP, busy, mine, media, admin: acc.listed, authed: acc.authed, pwSet: !!acc.pw, owner: !!user && user.id === owner, user: user ? { name: [user.first_name, user.last_name].filter(Boolean).join(' ') } : null };
   }
 
   if (!user) throw L.err(401, 'Ilovani Telegram ichidagi bot orqali oching.');
   const owner = await L.ownerId(sql);
-  const admin = (await L.admins(sql)).includes(user.id);
-  const needAdmin = () => { if (!admin) throw L.err(403, 'Bu bo\'lim faqat usta uchun.'); };
+  const acc = await L.access(sql, user, req.headers['x-admin']);
+  const admin = acc.authed;
+  const needAdmin = () => {
+    if (!acc.listed) throw L.err(403, 'Bu bo\'lim faqat usta uchun.');
+    if (!acc.authed) { const e = L.err(401, 'Parolni kiriting.'); e.code2 = 'pw'; throw e; }
+  };
+
+  if (b.op === 'login' || b.op === 'setPw') {
+    if (!acc.listed) throw L.err(403, 'Bu bo\'lim faqat usta uchun.');
+    const pw = String(b.pw || '');
+    // Parolni taxmin qilib topishga qarshi: 15 daqiqada 5 ta urinish
+    const guard = async (value) => {
+      const t = Date.now(), k = 'pwtry:' + user.id;
+      const r = await sql`INSERT INTO kv (k, v) VALUES (${k}, ${JSON.stringify({ n: 1, t })}::jsonb) ON CONFLICT (k) DO UPDATE
+        SET v = CASE WHEN (kv.v->>'t')::bigint < ${t - 9e5}::bigint THEN EXCLUDED.v ELSE jsonb_set(kv.v, '{n}', to_jsonb((kv.v->>'n')::int + 1)) END RETURNING v`;
+      if (r[0].v.n > 5) throw L.err(429, "Ko'p marta xato kiritildi. 15 daqiqadan keyin urinib ko'ring.");
+      if (value.length > 100 || !L.checkPw(value, acc.pw)) throw L.err(400, "Parol noto'g'ri.");
+      await sql`DELETE FROM kv WHERE k = ${k}`;
+    };
+    if (b.op === 'login') {
+      if (!acc.pw) throw L.err(400, "Ilova egasi hali parol qo'ymagan.");
+      await guard(pw);
+      return { session: L.makeSession(user.id, acc.pw) };
+    }
+    if (user.id !== owner) throw L.err(403, "Parolni faqat ilova egasi qo'yadi.");
+    if (pw.length < 6 || pw.length > 100) throw L.err(400, "Parol kamida 6 ta belgidan iborat bo'lsin.");
+    if (acc.pw) { needAdmin(); await guard(String(b.old || '')); }
+    const rec = L.makePw(pw);
+    if (acc.pw) await L.setKv(sql, 'adminpw', rec);
+    else {
+      const r = await sql`INSERT INTO kv (k, v) VALUES ('adminpw', ${JSON.stringify(rec)}::jsonb) ON CONFLICT (k) DO NOTHING RETURNING k`;
+      if (!r.length) throw L.err(409, "Parol allaqachon qo'yilgan.");
+    }
+    return { session: L.makeSession(user.id, rec) };
+  }
 
   if (b.op === 'book') {
     const s = cfg.services.find((x) => x.id === b.service);
     if (!s) throw L.err(400, 'Xizmatni tanlang.');
     const name = L.str(b.name, 60);
     if (!name) throw L.err(400, 'Ismingizni yozing.');
-    const manual = !!b.manual && admin;
+    if (b.manual) needAdmin();
+    const manual = !!b.manual;
     const phone = manual && !b.phone ? '' : phoneOf(b.phone);
     const day = String(b.day), start = int(b.start, 0, 1439, 'Vaqt');
     if (!L.validDay(day) || day < now.day || day > last || (day === now.day && start <= now.min)) throw L.err(400, "Bu vaqt o'tib ketgan yoki hali ochilmagan.");
@@ -153,13 +187,14 @@ module.exports = L.handler(async (req) => {
     if (r.length) await require('@vercel/blob').del(r[0].url).catch((e) => console.error(e));
     return { ok: true };
   }
-  const needOwner = () => { if (user.id !== owner) throw L.err(403, "Ustalarni faqat ilova egasi boshqaradi."); };
+  const needOwner = () => { needAdmin(); if (user.id !== owner) throw L.err(403, "Ustalarni faqat ilova egasi boshqaradi."); };
   if (b.op === 'team') {
     needOwner();
     return { team: (await L.getKv(sql, 'admins')) || [] };
   }
   if (b.op === 'invite') {
     needOwner();
+    if (((await L.getKv(sql, 'admins')) || []).length >= L.MAX_ADMINS - 1) throw L.err(400, "Bo'limga ko'pi bilan 2 kishi kiradi. Avval eskisini o'chiring.");
     const code = crypto.randomBytes(12).toString('hex');
     await L.setKv(sql, 'invite', { code, until: Date.now() + 864e5 });
     const me = await L.tg('getMe', {});

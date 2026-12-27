@@ -5,7 +5,7 @@ module.exports = L.handler(async (req) => {
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
   if (!body || body.type !== 'blob.generate-client-token') throw L.err(400, "Noto'g'ri so'rov.");
   const user = L.verifyInit(req.headers['x-init-data']);
-  if (!user || !(await L.admins(await L.db())).includes(user.id)) throw L.err(403, "Bu bo'lim faqat usta uchun.");
+  if (!(await L.access(await L.db(), user, req.headers['x-admin'])).authed) throw L.err(403, "Bu bo'lim faqat usta uchun.");
   return require('@vercel/blob/client').handleUpload({
     body, request: req,
     onBeforeGenerateToken: async (path) => {

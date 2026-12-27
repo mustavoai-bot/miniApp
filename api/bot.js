@@ -9,12 +9,15 @@ module.exports = L.handler(async (req) => {
   // Egasi yuborgan bir martalik havola: yangi ustani qo'shadi
   const inv = /^\/start usta_([0-9a-f]{24})$/.exec(m.text || '');
   if (inv) {
+    const others = (await L.getKv(sql, 'admins')) || [];
+    if (m.from.id === (await L.ownerId(sql))) { await L.say(m.chat.id, "Bu havola ikkinchi usta uchun. Uni ustaga yuboring."); return; }
+    if (others.length >= L.MAX_ADMINS - 1) { await L.say(m.chat.id, "Usta bo'limida joy to'lgan."); return; }
     const r = await sql`DELETE FROM kv WHERE k = 'invite' AND v->>'code' = ${inv[1]} AND (v->>'until')::bigint > ${Date.now()} RETURNING k`;
     if (!r.length) { await L.say(m.chat.id, "Bu havola eskirgan yoki ishlatilgan. Yangisini so'rang."); return; }
     const list = ((await L.getKv(sql, 'admins')) || []).filter((a) => a.id !== m.from.id);
     list.push({ id: m.from.id, name: L.str([m.from.first_name, m.from.last_name].filter(Boolean).join(' '), 60) });
     await L.setKv(sql, 'admins', list);
-    await L.say(m.chat.id, "🔑 Siz usta sifatida qo'shildingiz. Ilovada «Usta» bo'limi ochiladi, yangi bronlar shu yerga keladi.", 'Ilovani ochish');
+    await L.say(m.chat.id, "🔑 Siz usta sifatida qo'shildingiz. Ilovada «Usta» bo'limiga kirish uchun parolni ilova egasidan so'rang. Yangi bronlar shu yerga keladi.", 'Ilovani ochish');
     await L.say(await L.ownerId(sql), `✅ Yangi usta qo'shildi: ${L.esc(list.at(-1).name)}`);
     return;
   }
@@ -22,6 +25,12 @@ module.exports = L.handler(async (req) => {
     const r = await sql`INSERT INTO kv (k, v) VALUES ('owner', ${JSON.stringify(m.from.id)}::jsonb) ON CONFLICT (k) DO NOTHING RETURNING k`;
     claimed = r.length > 0;
   }
+  // Parol esdan chiqsa: faqat egasi /parol yozib, uni bekor qiladi
+  if (/^\/parol\b/.test(m.text || '') && m.from.id === (await L.ownerId(sql))) {
+    await sql`DELETE FROM kv WHERE k = 'adminpw' OR k LIKE 'pwtry:%'`;
+    await L.say(m.chat.id, "🔑 Eski parol bekor qilindi. Ilovada «Usta» bo'limini ochib, yangi parol qo'ying.", 'Ilovani ochish');
+    return;
+  }
   const c = await L.config(sql);
-  await L.say(m.chat.id, `Assalomu alaykum, <b>${L.esc(m.from.first_name || '')}</b>! ✂️\n\n<b>${L.esc(c.title)}</b>\nXizmat, kun va qulay vaqtni tanlang, navbatga 1 daqiqada yozilasiz.` + (claimed ? "\n\n🔑 Siz ilova egasi sifatida yozildingiz: ilovada «Usta» bo'limi ochiladi." : ''), '✂️ Bron qilish');
+  await L.say(m.chat.id, `Assalomu alaykum, <b>${L.esc(m.from.first_name || '')}</b>! ✂️\n\n<b>${L.esc(c.title)}</b>\nXizmat, kun va qulay vaqtni tanlang, navbatga 1 daqiqada yozilasiz.` + (claimed ? "\n\n🔑 Siz ilova egasi sifatida yozildingiz: ilovada «Usta» bo'limini ochib, parol qo'ying." : ''), '✂️ Bron qilish');
 });

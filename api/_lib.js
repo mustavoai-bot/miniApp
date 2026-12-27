@@ -88,6 +88,22 @@ async function admins(sql) {
   const o = await ownerId(sql);
   return [...new Set([o, ...((await getKv(sql, 'admins')) || []).map((a) => a.id)])].filter(Boolean);
 }
+// Usta bo'limi paroli: bazada faqat tuzlangan xesh turadi. Kirgan odamga 12 soatlik imzolangan kalit beriladi.
+const MAX_ADMINS = 2;
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex');
+const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const makePw = (pw) => { const salt = crypto.randomBytes(16).toString('hex'); return { salt, hash: hashPw(pw, salt) }; };
+const checkPw = (pw, rec) => same(hashPw(pw, rec.salt), rec.hash);
+const signSession = (uid, exp, rec) => crypto.createHmac('sha256', 'admin:' + (process.env.BOT_TOKEN || '')).update([uid, exp, rec.hash].join('|')).digest('hex');
+const makeSession = (uid, rec) => { const exp = Date.now() + 12 * 3600e3; return exp + '.' + signSession(uid, exp, rec); };
+// { listed: ruxsat berilganmi, authed: parol bilan kirganmi, pw: parol yozuvi }
+async function access(sql, user, session) {
+  if (!user || !(await admins(sql)).includes(user.id)) return { listed: false, authed: false, pw: null };
+  const pw = await getKv(sql, 'adminpw');
+  const [exp, mac] = String(session || '').split('.');
+  const authed = !!pw && Number(exp) > Date.now() && same(String(mac || ''), signSession(user.id, exp, pw));
+  return { listed: true, authed, pw };
+}
 const sayAdmins = async (sql, text, button) => Promise.all((await admins(sql)).map((id) => say(id, text, button)));
 
 // Telegram Mini App imzosini tekshirish
@@ -142,8 +158,8 @@ const handler = (fn) => async (req, res) => {
   try { res.status(200).json((await fn(req, res)) || { ok: true }); }
   catch (e) {
     if (!e.status) console.error(e);
-    res.status(e.status || 500).json({ error: e.status ? e.message : 'Serverda xatolik yuz berdi.' });
+    res.status(e.status || 500).json({ error: e.status ? e.message : 'Serverda xatolik yuz berdi.', ...(e.code2 ? { code: e.code2 } : {}) });
   }
 };
 
-module.exports = { DEFAULTS, DAYS_AHEAD, STEP, useSql, db, err, getKv, setKv, config, ownerId, admins, sayAdmins, verifyInit, hookSecret, tg, say, appUrl, now, addDays, validDay, dow, abs, hm, human, esc, str, money, handler };
+module.exports = { DEFAULTS, DAYS_AHEAD, STEP, useSql, db, err, getKv, setKv, config, ownerId, admins, sayAdmins, MAX_ADMINS, makePw, checkPw, makeSession, access, verifyInit, hookSecret, tg, say, appUrl, now, addDays, validDay, dow, abs, hm, human, esc, str, money, handler };
