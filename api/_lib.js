@@ -104,7 +104,7 @@ async function access(sql, user, session) {
   const authed = !!pw && Number(exp) > Date.now() && same(String(mac || ''), signSession(user.id, exp, pw));
   return { listed: true, authed, pw };
 }
-const sayAdmins = async (sql, text, button) => Promise.all((await admins(sql)).map((id) => say(id, text, button)));
+const sayAdmins = async (sql, text, button, call) => Promise.all((await admins(sql)).map((id) => say(id, text, button, '', call)));
 
 // Telegram Mini App imzosini tekshirish
 function verifyInit(initData) {
@@ -133,12 +133,17 @@ async function tg(method, payload) {
 }
 const appUrl = () => 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || 'localhost');
 // Manzildagi v raqami telefon eski nusxani ochib qo'ymasligi uchun: ilova yangilanganda oshiriladi
-const VERSION = 7;
+const VERSION = 8;
 const pageUrl = (path) => appUrl() + '/?v=' + VERSION + (path || '');
-const say = (chat, text, button, path = '') => chat ? tg('sendMessage', {
-  chat_id: chat, text, parse_mode: 'HTML',
-  ...(button ? { reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: pageUrl(path) } }]] } } : {}),
-}) : null;
+const callUrl = (phone) => appUrl() + '/call.html#' + String(phone).replace(/\D/g, '');
+// call: { text, phone } berilsa, xabar tagida qo'ng'iroq tugmasi ham chiqadi
+const say = (chat, text, button, path = '', call) => {
+  if (!chat) return null;
+  const rows = [];
+  if (call && call.phone) rows.push([{ text: '📞 ' + call.text, url: callUrl(call.phone) }]);
+  if (button) rows.push([{ text: button, web_app: { url: pageUrl(path) } }]);
+  return tg('sendMessage', { chat_id: chat, text, parse_mode: 'HTML', ...(rows.length ? { reply_markup: { inline_keyboard: rows } } : {}) });
+};
 
 // Toshkent vaqti (UTC+5, yozgi vaqt yo'q)
 function now() {

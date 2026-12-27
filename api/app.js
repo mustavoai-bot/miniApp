@@ -147,8 +147,8 @@ module.exports = L.handler(async (req) => {
     const id = await insert(sql, { uid: manual ? null : user.id, name, phone, service: s.name, price: s.price, day, start, dur: s.dur, status: 'new' });
     const line = `<b>${L.esc(s.name)}</b>\n📅 ${L.human(day)}, soat ${L.hm(start)}\n💵 ${L.money(s.price)}`;
     if (!manual) await Promise.all([
-      L.say(user.id, `✅ Bron tasdiqlandi\n\n${line}${cfg.address ? '\n📍 ' + L.esc(cfg.address) : ''}`, 'Bronimni ko\'rish'),
-      L.sayAdmins(sql, `🔔 Yangi bron\n\n${line}\n👤 ${L.esc(name)}\n📞 ${phone}`, 'Jadvalni ochish'),
+      L.say(user.id, `✅ Bron tasdiqlandi\n\n${line}${cfg.address ? '\n📍 ' + L.esc(cfg.address) : ''}${cfg.phone ? '\n📞 Usta: ' + cfg.phone : ''}`, 'Bronimni ko\'rish', '', { text: "Ustaga qo'ng'iroq", phone: cfg.phone }),
+      L.sayAdmins(sql, `🔔 Yangi bron\n\n${line}\n👤 ${L.esc(name)}\n📞 ${phone}`, 'Jadvalni ochish', { text: "Mijozga qo'ng'iroq", phone }),
     ]);
     return { ok: true, id };
   }
@@ -175,7 +175,7 @@ module.exports = L.handler(async (req) => {
       if (r.length) ({ name, phone } = r[0]);
     } else { name = cfg.barber; phone = cfg.phone; }
     if (!phone) throw L.err(404, 'Telefon raqami yozilmagan.');
-    const m = await L.say(user.id, `📞 <b>${L.esc(name)}</b>\n${phone}\n\nQo'ng'iroq qilish uchun raqamni bosing.`);
+    const m = await L.say(user.id, `📞 <b>${L.esc(name)}</b>\n${phone}\n\nRaqamni yoki pastdagi tugmani bosing.`, null, '', { text: "Qo'ng'iroq qilish", phone });
     if (!m || !m.ok) throw L.err(502, "Bot xabar yubora olmadi. Avval botga /start deb yozing.");
     return { ok: true };
   }

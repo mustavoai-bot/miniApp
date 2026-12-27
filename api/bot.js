@@ -38,5 +38,9 @@ module.exports = L.handler(async (req) => {
     return;
   }
   const c = await L.config(sql);
-  await L.say(m.chat.id, `Assalomu alaykum, <b>${L.esc(m.from.first_name || '')}</b>! ✂️\n\n<b>${L.esc(c.title)}</b>\nXizmat, kun va qulay vaqtni tanlang, navbatga 1 daqiqada yozilasiz.` + (claimed ? "\n\n🔑 Siz ilova egasi sifatida yozildingiz: ilovada «Usta» bo'limini ochib, parol qo'ying." : ''), '✂️ Bron qilish');
+  if (/^\/telefon\b/.test(m.text || '')) {
+    await L.say(m.chat.id, c.phone ? `📞 Usta: <b>${L.esc(c.barber)}</b>\n${c.phone}` : "Usta telefon raqamini hali yozmagan.", '✂️ Bron qilish', '', { text: "Ustaga qo'ng'iroq", phone: c.phone });
+    return;
+  }
+  await L.say(m.chat.id, `Assalomu alaykum, <b>${L.esc(m.from.first_name || '')}</b>! ✂️\n\n<b>${L.esc(c.title)}</b>\nXizmat, kun va qulay vaqtni tanlang, navbatga 1 daqiqada yozilasiz.${c.phone ? `\n\n📞 Usta ${L.esc(c.barber)}: ${c.phone}` : ''}` + (claimed ? "\n\n🔑 Siz ilova egasi sifatida yozildingiz: ilovada «Usta» bo'limini ochib, parol qo'ying." : ''), '✂️ Bron qilish', '', { text: "Ustaga qo'ng'iroq", phone: c.phone });
 });
