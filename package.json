@@ -2,6 +2,11 @@
   "name": "cando-barber",
   "private": true,
   "version": "1.0.0",
-  "engines": { "node": ">=20" },
-  "dependencies": { "@neondatabase/serverless": "^0.10.4" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4",
+    "@vercel/blob": "^3.0.1"
+  }
 }

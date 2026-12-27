@@ -5,6 +5,7 @@ Telegram mini app. `index.html` ilova oynasi, `api/` server qismi (Vercel), baza
 ## Vercel sozlamalari (Environment Variables)
 - `BOT_TOKEN`: BotFather bergan token. Hech qachon kodga yozmang.
 - `DATABASE_URL`: Neon ulanganda o'zi qo'shiladi.
+- `BLOB_READ_WRITE_TOKEN`: Vercel Blob ulanganda o'zi qo'shiladi (rasm va videolar).
 - `OWNER_ID` (ixtiyoriy): sartaroshning Telegram ID raqami. Berilmasa, botga birinchi /start bosgan odam egasi bo'ladi.
 
 ## Ishga tushirish

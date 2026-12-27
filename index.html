@@ -56,9 +56,21 @@ input,select,textarea{display:block;width:100%;margin-top:5px;min-height:48px;bo
 .back{color:#c01f33;font-weight:600;min-height:44px;padding:0 4px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 14px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gal button{position:relative;aspect-ratio:1;border-radius:16px;overflow:hidden;background:#e4e4ea}
+.gal img,.gal video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.play{position:absolute;inset:0;display:grid;place-items:center}.play svg{width:42px;height:42px;padding:11px 9px 11px 13px;border-radius:50%;background:rgba(0,0,0,.62);fill:#fff}
+#view{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-items:center}
+#view[hidden]{display:none}#view img,#view video{max-width:100vw;max-height:100vh}
+#view button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:50%;background:rgba(40,40,44,.85);color:#fff;font-size:26px;text-align:center;z-index:1}
+progress{width:100%;height:10px;accent-color:#e8253a}
+#splash{position:fixed;inset:0;z-index:30;background:linear-gradient(#6a9ab8,#2e7391 62%,#115a78);transition:opacity .35s}
+#splash.out{opacity:0;pointer-events:none}#splash canvas{width:100%;height:100%;display:block}
 </style>
 </head>
 <body>
+<div id="splash" role="img" aria-label="CANDO Barbershop"><canvas></canvas></div>
+<div id="view" role="dialog" aria-label="Ko'rish" hidden></div>
 <main id="app"><p class="empty">Yuklanmoqda…</p></main>
 <nav id="nav" hidden></nav>
 <div id="toast" role="status"></div>
@@ -67,7 +79,7 @@ const tg=window.Telegram&&Telegram.WebApp; const inTg=!!(tg&&tg.initData);
 if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('#ffffff');tg.setBackgroundColor('#ffffff')}catch(e){}}
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=n=>String(n).replace(/\B(?=(\d{3})+$)/g,' ')+" so'm";
+const money=n=>!n?'Kelishiladi':String(n).replace(/\B(?=(\d{3})+$)/g,' ')+" so'm";
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const toMin=v=>{const [a,b]=String(v).split(':').map(Number);return a*60+b};
 const OY=['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
@@ -96,8 +108,9 @@ async function load(){S=await api('state')}
 async function run(fn){if(busyNow)return;busyNow=true;try{await fn()}catch(e){buzz('error');toast(e.message)}finally{busyNow=false}}
 
 /* bo'sh vaqtlar */
+const hoursOf=d=>S.cfg.daysOff.includes(d)?null:S.cfg.hours[dow(d)];
 function slots(day,dur){
-  const h=S.cfg.hours[dow(day)]; if(!h) return [];
+  const h=hoursOf(day); if(!h) return [];
   const b=S.busy.filter(x=>x.day===day), out=[];
   for(let t=h[0];t+dur<=h[1];t+=S.step){
     if(day===S.now.day&&t<=S.now.min) continue;
@@ -133,14 +146,16 @@ function head(k,h,side){
 let face='';
 
 /* sahifalar */
-function openNow(){const h=S.cfg.hours[dow(S.now.day)];return !!h&&S.now.min>=h[0]&&S.now.min<h[1]}
+function openNow(){const h=hoursOf(S.now.day);return !!h&&S.now.min>=h[0]&&S.now.min<h[1]}
+const thumb=m=>m.kind==='video'?`<video src="${esc(m.url)}#t=0.1" preload="metadata" muted playsinline></video><span class="play"><svg viewBox="0 0 10 12"><path d="M0 0l10 6-10 6z"/></svg></span>`:`<img src="${esc(m.url)}" loading="lazy" alt="">`;
 function home(){
-  const c=S.cfg,h=c.hours[dow(S.now.day)],f=nextFree(Math.min(...c.services.map(s=>s.dur))),o=openNow();
+  const c=S.cfg,h=hoursOf(S.now.day),f=nextFree(Math.min(...c.services.map(s=>s.dur))),o=openNow();
   return `<section class="hero"><svg class="bg" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#1c2024"/><stop offset="1" stop-color="#07080a"/></linearGradient><pattern id="p" width="60" height="104" patternUnits="userSpaceOnUse" patternTransform="skewX(-14)"><path d="M30 0l30 17v35L30 69 0 52V17zM30 69v35M0 52v0M60 52v0" fill="none" stroke="#eaf6f1" stroke-width="2.500"/></pattern><linearGradient id="m" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".62" stop-color="#000"/></linearGradient><mask id="k"><rect width="400" height="240" fill="url(#m)"/></mask></defs><rect width="400" height="240" fill="url(#g)"/><rect width="400" height="240" fill="url(#p)" mask="url(#k)" opacity=".75"/></svg>
   <div><h1>${esc(c.title)}</h1><div style="margin:4px 0 12px;opacity:.9">${h?'Bugun '+hm(h[0])+'–'+hm(h[1]):'Bugun dam olish kuni'}</div><span class="pill ${o?'':'off'}">${o?'Hozir ochiq':'Hozir yopiq'}</span></div></section>
   <button class="btn" style="margin-top:14px" data-a="book" ${f?'':'disabled'}>Navbatga yozilish${f?` <span style="font-weight:400;font-size:15px">· ${rel(f.day).toLowerCase()} ${hm(f.start)}</span>`:''}</button>
   <h2>Usta</h2><div class="card"><div class="row"><span class="ava">${esc([...c.barber][0]||'U')}</span><span class="g"><b style="white-space:normal">${esc(c.barber)}</b>${c.about?`<small>${esc(c.about)}</small>`:''}</span></div>
   ${c.phone?`<div class="row"><a class="btn alt sm" style="flex:1" href="tel:${esc(c.phone)}">Qo'ng'iroq: ${esc(c.phone)}</a></div>`:''}</div>
+  ${S.media.length?`<h2>Ishlarimiz <small>${S.media.length} ta</small></h2><div class="gal">${S.media.map((m,i)=>`<button data-a="view" data-i="${i}" aria-label="${m.kind==='video'?'Video':'Rasm'} ${i+1}">${thumb(m)}</button>`).join('')}</div>`:''}
   <h2>Narxlar</h2><div class="card">${c.services.map(s=>`<button class="row" data-a="svc" data-id="${esc(s.id)}"><span class="g">${esc(s.name)}<small>${s.dur} daqiqa</small></span><b>${money(s.price)}</b></button>`).join('')}</div>
   ${c.address?`<h2>Manzil</h2><div class="card"><div class="row"><span class="g">${esc(c.address)}</span>${c.mapUrl?`<button class="btn alt sm" data-a="map">Xarita</button>`:''}</div></div>`:''}
   <h2>Ish vaqti</h2><div class="card">${HK.map((n,i)=>`<div class="row" style="min-height:46px;${i===dow(S.now.day)?'color:#d61f35;font-weight:600':''}"><span class="g">${n}</span><span>${c.hours[i]?hm(c.hours[i][0])+'–'+hm(c.hours[i][1]):'Dam olish'}</span></div>`).join('')}</div>`;
@@ -171,20 +186,31 @@ function mine(){
   ${old.length?`<h2>Tarix</h2><div class="card">${old.map(b=>`<div class="row"><span class="g">${esc(b.service)}<small>${human(b.day)}, ${hm(b.start)}</small></span><span class="pill ${b.status==='cancelled'?'off':'mute'}">${b.status==='cancelled'?'Bekor':"O'tgan"}</span></div>`).join('')}</div>`:''}`;
 }
 function admin(){
-  const v=adm.view, head=`<h1>Usta</h1><div class="strip" style="margin-top:10px">${[['day','Jadval'],['cfg','Sozlamalar']].map(([k,n])=>`<button class="chip ${v===k?'on':''}" data-a="aview" data-v="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div>`;
+  const v=adm.view, head=`<h1>Usta</h1><div class="strip" style="margin-top:10px;flex-wrap:wrap">${[['day','Jadval'],['price','Narxlar'],['media','Rasm va video'],['cfg','Sozlamalar']].map(([k,n])=>`<button class="chip ${v===k?'on':''}" data-a="aview" data-v="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div>`;
   if(v==='cfg') return head+cfgForm();
-  const r=adm.rows, sum=r.filter(x=>x.status!=='block').reduce((a,x)=>a+x.price,0);
-  return head+`<div class="strip" style="margin-top:8px">${days().map(d=>`<button class="day ${d===adm.day?'on':''}" data-a="aday" data-d="${d}" aria-pressed="${d===adm.day}">${d===S.now.day?'Bugun':HQ[dow(d)]}<b>${+d.slice(8)}</b>${S.busy.filter(x=>x.day===d).length||'–'}</button>`).join('')}</div>
+  if(v==='price') return head+priceForm();
+  if(v==='media') return head+mediaForm();
+  const off=S.cfg.daysOff.includes(adm.day), r=adm.rows, sum=r.filter(x=>x.status!=='block').reduce((a,x)=>a+x.price,0);
+  return head+`<div class="strip" style="margin-top:8px">${days().map(d=>`<button class="day ${d===adm.day?'on':''}" data-a="aday" data-d="${d}" aria-pressed="${d===adm.day}">${d===S.now.day?'Bugun':HQ[dow(d)]}<b>${+d.slice(8)}</b>${S.cfg.daysOff.includes(d)?'dam':S.busy.filter(x=>x.day===d).length||'–'}</button>`).join('')}</div>
   <h2>${rel(adm.day)} <small>${r.filter(x=>x.status!=='block').length} ta mijoz · ${money(sum)}</small></h2>
-  ${r.map(b=>`<div class="card" style="margin-bottom:10px"><div class="row"><b style="font-size:18px">${hm(b.start)}<small>${hm(b.start+b.dur)}</small></b><span class="g">${esc(b.status==='block'?b.service:b.name)}<small>${b.status==='block'?'Yopilgan vaqt':esc(b.service)+' · '+money(b.price)}</small></span>${b.status==='done'?'<span class="pill">Bajarildi</span>':''}</div>${b.status!=='done'?`<div class="acts">${b.status==='new'?`<button class="btn sm" data-a="adone" data-id="${b.id}">Bajarildi</button>`:''}${b.phone?`<a class="btn alt sm" href="tel:${esc(b.phone)}">Qo'ng'iroq</a>`:''}<button class="btn alt sm" data-a="acancel" data-id="${b.id}">${b.status==='block'?'Ochish':'Bekor'}</button></div>`:''}</div>`).join('')||`<div class="card empty">Bu kunga hali bron yo'q.</div>`}
-  <button class="btn" style="margin-top:8px" data-a="manual">Mijoz qo'shish</button>
+  ${r.map(b=>`<div class="card" style="margin-bottom:10px"><div class="row"><b style="font-size:18px">${hm(b.start)}<small>${hm(b.start+b.dur)}</small></b><span class="g">${esc(b.status==='block'?b.service:b.name)}<small>${b.status==='block'?'Yopilgan vaqt':esc(b.service)+' · '+money(b.price)}</small></span>${b.status==='done'?'<span class="pill">Bajarildi</span>':''}</div>${b.status!=='done'?`<div class="acts">${b.status==='new'?`<button class="btn sm" data-a="adone" data-id="${b.id}">Bajarildi</button>`:''}${b.phone?`<a class="btn alt sm" href="tel:${esc(b.phone)}">Qo'ng'iroq</a>`:''}<button class="btn alt sm" data-a="acancel" data-id="${b.id}">${b.status==='block'?'Ochish':'Bekor'}</button></div>`:''}</div>`).join('')||`<div class="card empty">${off?'Dam olish kuni. Mijozlar yozila olmaydi.':"Bu kunga hali bron yo'q."}</div>`}
+  ${off?'':`<button class="btn" style="margin-top:8px" data-a="manual">Mijoz qo'shish</button>`}
+  <button class="btn alt" style="margin-top:10px" data-a="dayoff">${off?'Ish kuniga qaytarish':'Bu kunni dam olish kuni qilish'}</button>
   <h2>Vaqtni yopish</h2><div class="card pad"><div class="two"><label>Dan<input id="bs" type="time" value="13:00"></label><label>Gacha<input id="be" type="time" value="14:00"></label></div><label>Sabab<input id="bn" maxlength="60" placeholder="Tushlik"></label><button class="btn alt" data-a="block">Yopish</button></div>
   <h2>Shu oy <small>bajarilgan ishlar</small></h2><div class="card"><div class="row"><span class="g">${adm.month?adm.month.n:0} ta mijoz</span><b>${money(adm.month?adm.month.sum:0)}</b></div></div>`;
 }
 function cfgForm(){const c=edit;return `
-  <h2>Ma'lumotlar</h2><div class="card pad"><label>Salon nomi<input data-k="title" maxlength="60" value="${esc(c.title)}"></label><label>Usta ismi<input data-k="barber" maxlength="60" value="${esc(c.barber)}"></label><label>Usta haqida<input data-k="about" maxlength="300" placeholder="Masalan: 5 yil tajriba" value="${esc(c.about)}"></label><label>Telefon<input data-k="phone" type="tel" placeholder="+998 90 123 45 67" value="${esc(c.phone)}"></label><label>Manzil<input data-k="address" maxlength="200" value="${esc(c.address)}"></label><label style="margin:0">Xarita havolasi<input data-k="mapUrl" type="url" placeholder="https://" value="${esc(c.mapUrl)}"></label></div>
-  <h2>Xizmatlar</h2>${c.services.map((s,i)=>`<div class="card pad" style="margin-bottom:10px"><label>Nomi<input data-s="${i}" data-f="name" maxlength="60" value="${esc(s.name)}"></label><div class="two"><label>Narx, so'm<input data-s="${i}" data-f="price" inputmode="numeric" value="${s.price}"></label><label>Daqiqa<input data-s="${i}" data-f="dur" inputmode="numeric" value="${s.dur}"></label></div><button class="btn alt sm" data-a="sdel" data-i="${i}">O'chirish</button></div>`).join('')}<button class="btn alt" data-a="sadd">Xizmat qo'shish</button>
-  <h2>Ish vaqti</h2><div class="card pad">${HK.map((n,i)=>{const h=c.hours[i];return `<div style="margin-bottom:12px"><label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;margin:0"><input type="checkbox" data-on="${i}" ${h?'checked':''} style="width:22px;min-height:22px;margin:0">${n}</label>${h?`<div class="two"><input type="time" aria-label="${n} ochilish" data-h="${i}" data-e="0" value="${hm(h[0])}"><input type="time" aria-label="${n} yopilish" data-h="${i}" data-e="1" value="${h[1]===1440?'00:00':hm(h[1])}"></div>`:''}</div>`}).join('')}</div>
+  <h2>Ma'lumotlar</h2><div class="card pad"><label>Salon nomi<input data-k="title" maxlength="60" value="${esc(c.title)}"></label><label>Usta ismi<input data-k="barber" maxlength="60" value="${esc(c.barber)}"></label><label>Usta haqida<input data-k="about" maxlength="300" placeholder="Masalan: 5 yil tajriba" value="${esc(c.about)}"></label><label>Telefon<input data-k="phone" type="tel" placeholder="+998 90 123 45 67" value="${esc(c.phone)}"></label><label>Manzil<input data-k="address" maxlength="200" value="${esc(c.address)}"></label><label style="margin:0">Xarita havolasi<input data-k="mapUrl" type="url" placeholder="https://" value="${esc(c.mapUrl)}"></label></div>${hoursForm(c)}
+  ${S.owner?`<h2>Ustalar</h2><div class="card">${(adm.team||[]).map(t=>`<div class="row"><span class="g">${esc(t.name)}</span><button class="btn alt sm" data-a="tdel" data-id="${t.id}">O'chirish</button></div>`).join('')}<div class="pad"><p style="margin:0 0 12px;color:var(--mut)">Usta o'z telefonidan boshqarishi uchun unga havola yuboring. Havola bir marta ishlaydi va 24 soat amal qiladi.</p><button class="btn alt" data-a="invite">Ustaga havola yuborish</button></div></div>`:''}`}
+function priceForm(){const c=edit;return `
+  <h2>Xizmat va narxlar</h2><p class="sub">Narxni 0 qilsangiz, mijozga «Kelishiladi» deb chiqadi.</p>${c.services.map((s,i)=>`<div class="card pad" style="margin-bottom:10px"><label>Nomi<input data-s="${i}" data-f="name" maxlength="60" value="${esc(s.name)}"></label><div class="two"><label>Narx, so'm<input data-s="${i}" data-f="price" inputmode="numeric" value="${s.price}"></label><label>Daqiqa<input data-s="${i}" data-f="dur" inputmode="numeric" value="${s.dur}"></label></div><button class="btn alt sm" data-a="sdel" data-i="${i}">O'chirish</button></div>`).join('')}<button class="btn alt" data-a="sadd">Xizmat qo'shish</button>
+  <button class="btn" style="margin-top:16px" data-a="csave">Saqlash</button>`}
+function mediaForm(){const u=adm.up;return `
+  <h2>Rasm va videolar <small>${S.media.length} ta</small></h2><p class="sub">Ular bosh sahifada mijozlarga ko'rinadi. Bitta fayl 50 MB gacha.</p>
+  ${u?`<div class="card pad" style="margin-bottom:12px"><div id="upt">${esc(u)}</div><progress id="upp" max="100" value="0"></progress></div>`:`<label class="btn" style="margin:0 0 14px;color:#fff;font-size:17px;cursor:pointer">Rasm yoki video qo'shish<input id="file" type="file" accept="image/*,video/*" multiple style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></label>`}
+  ${S.media.length?`<div class="sty">${S.media.map((m,i)=>`<div class="card"><div class="gal" style="display:block"><button data-a="view" data-i="${i}" style="width:100%;border-radius:0;display:block" aria-label="Ko'rish">${thumb(m)}</button></div><div style="padding:8px"><button class="btn alt sm" style="width:100%" data-a="mdel" data-id="${m.id}">O'chirish</button></div></div>`).join('')}</div>`:'<div class="card empty">Hali rasm yoki video yo\'q.</div>'}`}
+function hoursForm(c){return `
+  <h2>Ish vaqti</h2><p class="sub">Har hafta dam oladigan kunning belgisini olib tashlang.</p><div class="card pad">${HK.map((n,i)=>{const h=c.hours[i];return `<div style="margin-bottom:12px"><label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;margin:0"><input type="checkbox" data-on="${i}" ${h?'checked':''} style="width:22px;min-height:22px;margin:0">${n}</label>${h?`<div class="two"><input type="time" aria-label="${n} ochilish" data-h="${i}" data-e="0" value="${hm(h[0])}"><input type="time" aria-label="${n} yopilish" data-h="${i}" data-e="1" value="${h[1]===1440?'00:00':hm(h[1])}"></div>`:''}</div>`}).join('')}</div>
   <button class="btn" style="margin-top:16px" data-a="csave">Saqlash</button>`}
 
 function render(keep){
@@ -207,13 +233,13 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(d.k)edit[d.k]=t.value;
   if(d.s!=null)edit.services[d.s][d.f]=d.f==='name'?t.value:Number(t.value.replace(/\s/g,'')||NaN);
   if(d.h!=null&&t.value){let m=toMin(t.value);if(d.e==='1'&&m===0)m=1440;edit.hours[d.h][d.e]=m}
-  if(d.on!=null){edit.hours[d.on]=t.checked?[540,1260]:null;render(1)}
+  if(d.on!=null){edit.hours[d.on]=t.checked?[480,1440]:null;render(1)}
 });
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;const d=el.dataset;
 ({
  tab(){d.t==='admin'?run(openAdmin):run(async()=>{go(d.t);await load();render(1)})},
  home(){bk.manual?run(openAdmin):go('home')},
- book(){startBook()}, svc(){startBook({service:d.id})},
+ book(){startBook()}, svc(){const s=S.cfg.services.find(x=>x.id===d.id),f=nextFree(s.dur);startBook({service:s.id,day:f?f.day:null});$('#when').scrollIntoView({block:'start'})},
  pick(){bk.service=d.id;bk.start=null;const s=S.cfg.services.find(x=>x.id===d.id);if(!bk.day||!slots(bk.day,s.dur).length){const f=nextFree(s.dur);bk.day=f?f.day:null}render(1);$('#when').scrollIntoView({behavior:'smooth',block:'start'})},
  day(){bk.day=d.d;bk.start=null;const x=$('.strip').scrollLeft;render(1);$('.strip').scrollLeft=x},
  time(){bk.start=+d.t;const x=$('.strip').scrollLeft;render(1);$('.strip').scrollLeft=x;$('#who').scrollIntoView({behavior:'smooth',block:'start'})},
@@ -228,7 +254,16 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  face(){face=d.f;render(1)},
  style(){const s=STY[d.i],v=S.cfg.services.find(x=>x.name.toLowerCase().includes(s[6].toLowerCase()))||S.cfg.services[0];const f=nextFree(v.dur);startBook({style:s[0],service:v.id,day:f?f.day:null})},
  cancel(){run(async()=>{if(!await ask('Bron bekor qilinsinmi?'))return;await api('cancel',{id:+d.id});await load();render(1);toast('Bron bekor qilindi')})},
- aview(){adm.view=d.v;if(d.v==='cfg')edit=structuredClone(S.cfg);render()},
+ aview(){adm.view=d.v;edit=structuredClone(S.cfg);render();if(d.v==='cfg'&&S.owner)api('team').then(r=>{adm.team=r.team;if(tab==='admin'&&adm.view==='cfg')render(1)}).catch(()=>{})},
+ view(){const m=S.media[d.i],v=$('#view');v.innerHTML=`<button data-a="vclose" aria-label="Yopish">×</button>`+(m.kind==='video'?`<video src="${esc(m.url)}" controls autoplay playsinline></video>`:`<img src="${esc(m.url)}" alt="">`);v.hidden=false;v.firstChild.focus()},
+ vclose(){closeView()},
+ mdel(){run(async()=>{if(!await ask("O'chirilsinmi?"))return;await api('mediaDel',{id:+d.id});await load();render(1)})},
+ dayoff(){run(async()=>{const on=!S.cfg.daysOff.includes(adm.day),n=adm.rows.filter(x=>x.status==='new').length;
+   if(on&&n&&!await ask(`Bu kunda ${n} ta bron bor. Ular o'zi bekor bo'lmaydi. Baribir dam olish kuni qilinsinmi?`))return;
+   const r=await api('dayoff',{day:adm.day,on});S.cfg=r.cfg;edit=structuredClone(r.cfg);render(1);toast(on?'Dam olish kuni belgilandi':'Ish kuni')})},
+ invite(){run(async()=>{const {link}=await api('invite');const t="Ilovada usta bo'lish uchun shu havolani oching";
+   if(inTg&&tg.openTelegramLink)tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link)+'&text='+encodeURIComponent(t));else prompt(t,link)})},
+ tdel(){run(async()=>{if(!await ask('Bu ustaning ruxsati olib tashlansinmi?'))return;await api('teamDel',{id:+d.id});adm.team=adm.team.filter(t=>t.id!==+d.id);render(1)})},
  aday(){run(async()=>{const x=document.querySelectorAll('.strip')[1].scrollLeft;await openDay(d.d);render(1);document.querySelectorAll('.strip')[1].scrollLeft=x})},
  adone(){run(async()=>{await api('done',{id:+d.id});await openDay(adm.day);render(1)})},
  acancel(){run(async()=>{if(!await ask('Bekor qilinsinmi? Mijozga xabar boradi.'))return;await api('cancel',{id:+d.id});await load();await openDay(adm.day);render(1)})},
@@ -239,7 +274,84 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
  csave(){run(async()=>{const r=await api('config',{cfg:edit});S.cfg=r.cfg;edit=structuredClone(r.cfg);render(1);buzz('success');toast('Saqlandi')})},
  retry(){boot()}
 })[d.a]()});
-async function boot(){try{await load();render()}catch(e){app.innerHTML=`<div class="card empty" style="margin-top:40px"><p>${esc(e.message)}</p><button class="btn" data-a="retry">Qayta urinish</button></div>`}}
+function closeView(){const v=$('#view');v.hidden=true;v.innerHTML=''}
+addEventListener('keydown',e=>{if(e.key==='Escape')closeView()});
+
+/* rasm va video yuklash */
+const script=src=>new Promise((r,j)=>{const s=document.createElement('script');s.src=src;s.onload=r;s.onerror=()=>j(new Error('Yuklash qismi ochilmadi.'));document.head.append(s)});
+async function shrink(f){
+  const u=URL.createObjectURL(f);
+  try{const im=new Image();im.src=u;await im.decode();const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));if(!b)throw 0;return b}
+  catch(e){throw new Error("Bu rasm turi ochilmadi. JPG yoki PNG tanlang.")}finally{URL.revokeObjectURL(u)}
+}
+async function uploadAll(files){
+  let ok=0,bad='';
+  try{
+    if(!window.blobUpload)await script('/blob-client.js');
+    for(const [i,f] of files.entries()){
+      adm.up=`${i+1} / ${files.length} yuklanmoqda…`;render(1);
+      try{
+        const video=f.type.startsWith('video/'),ext=video?({'video/quicktime':'mov','video/webm':'webm'}[f.type]||'mp4'):'jpg';
+        if(!video&&!f.type.startsWith('image/'))throw new Error('Faqat rasm yoki video tanlang.');
+        if(video&&f.size>50*1048576)throw new Error('Video 50 MB dan katta.');
+        const body=video?f:await shrink(f),type=video?({mov:'video/quicktime',webm:'video/webm',mp4:'video/mp4'}[ext]):'image/jpeg';
+        const r=await blobUpload(`galereya/${Date.now()}.${ext}`,body,{access:'public',handleUploadUrl:'/api/upload',headers:{'X-Init-Data':tg?tg.initData:''},contentType:type,multipart:body.size>8*1048576,onUploadProgress:p=>{const e=$('#upp');if(e)e.value=p.percentage}});
+        await api('mediaAdd',{url:r.url,kind:video?'video':'image'});ok++;
+      }catch(e){console.error(e);bad=/^Vercel Blob|token/i.test(e.message)?"Fayl yuklanmadi. Qayta urinib ko'ring.":e.message}
+    }
+  }catch(e){bad=e.message}
+  adm.up=null;await load().catch(()=>{});if(tab==='admin')render(1);
+  toast(bad?(ok?`${ok} ta yuklandi. `:'')+bad:`${ok} ta fayl qo'shildi`);
+}
+document.addEventListener('change',e=>{if(e.target.id==='file'&&e.target.files.length&&!adm.up)uploadAll([...e.target.files])});
+
+/* kirish animatsiyasi: beshta odamcha yurib keladi va CANDO harflariga aylanadi */
+function splash(){
+  const box=$('#splash'),cv=box.querySelector('canvas'),g=cv.getContext('2d'),N=14,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let W,H,D;const fit=()=>{D=Math.min(devicePixelRatio||1,3);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D};fit();addEventListener('resize',fit);
+  const lerp=(a,b,t)=>a+(b-a)*t,cl=t=>Math.max(0,Math.min(1,t)),ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+  const cut=(p,a,b)=>{const L=[0];for(let i=1;i<p.length;i++)L.push(L[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));const T=L.at(-1);
+    return Array.from({length:N},(_,i)=>{const d=T*lerp(a,b,i/(N-1));let k=1;while(k<p.length-1&&L[k]<d)k++;const f=(d-L[k-1])/((L[k]-L[k-1])||1);return[lerp(p[k-1][0],p[k][0],f),lerp(p[k-1][1],p[k][1],f)]})};
+  const arc=(x,y,r,a,b)=>Array.from({length:13},(_,i)=>{const t=lerp(a,b,i/12)*Math.PI/180;return[x+r*Math.cos(t),y+r*Math.sin(t)]});
+  // harflar 60x100 katakda; bo'laklar tartibi: bosh, tana, chap qo'l, o'ng qo'l, chap oyoq, o'ng oyoq
+  const six=(p,o)=>o.map(i=>cut(p,i/6,(i+1)/6));
+  const arch=[[8,92],...arc(30,30,22,180,360),[52,92]];
+  const C=[[52,36],...arc(30,30,22,0,-180),...arc(30,70,22,180,0),[52,64]];
+  const O=[[30,8],...arc(30,30,22,-90,-180),...arc(30,70,22,180,0),...arc(30,30,22,0,-90)];
+  const Dd=[[8,8],[8,92],[28,92],...arc(30,70,22,90,0),...arc(30,30,22,0,-90),[8,8]];
+  const five=[2,0,1,3,0,4];const A=five.map((k,j)=>j===1?cut([[8,62],[52,62]],0,1):cut(arch,[.4,0,.2,.6,0,.8][j],[.6,1,.4,.8,.2,1][j]));
+  const LET=[six(C,[1,3,2,0,4,5]),A,six(arch,[2,3,1,4,0,5]),six(Dd,[5,1,0,4,2,3]),six(O,[0,3,1,5,2,4])];
+  const limb=(x,y,a,b,l1,l2)=>{const kx=x+l1*Math.sin(a),ky=y+l1*Math.cos(a);return cut([[x,y],[kx,ky],[kx+l2*Math.sin(b),ky+l2*Math.cos(b)]],0,1)};
+  const man=(ph,walk,wave,dir)=>{const s=Math.sin(ph)*walk,u=Math.abs(Math.cos(ph))*2.5*walk,y=-u;
+    const leg=q=>limb(30,58+y,dir*q*.55+(1-walk)*(q>0||0?.0:0),dir*(q*.55-.35*walk*Math.max(0,Math.cos(ph)*(q===s?1:-1))),20,21);
+    const spread=(1-walk)*.2;
+    const L1=walk>.02?leg(s):limb(30,58,-spread,-spread,20,21),L2=walk>.02?leg(-s):limb(30,58,spread,spread,20,21);
+    const a1=limb(30,32+y,-dir*s*.7-(1-walk)*.45,-dir*s*.7+dir*.35*walk-(1-walk)*.25,14,14),up=lerp(dir*s*.7+(1-walk)*.45,2.5,wave);
+    return[arc(30,14+y,5,-90,270).filter((_,i)=>1),cut([[30,30+y],[30,58+y]],0,1),a1,limb(30,32+y,up,lerp(dir*s*.7+dir*.35*walk,2.9+Math.sin(ph*1.5)*.35,wave),14,14),L1,L2].map((p,i)=>i?p:cut(p,0,1))};
+  const WM=[14,13,9,9,10.5,10.500],near=(a,b)=>{const d=q=>a.reduce((s,p,i)=>s+Math.hypot(p[0]-q[i][0],p[1]-q[i][1]),0),r=[...b].reverse();return d(r)<d(b)?r:b};
+  const rest=man(0,0,0,1);LET.forEach((l,i)=>LET[i]=l.map((s,j)=>near(rest[j],s)));
+  const t0=performance.now();let over=false;
+  const draw=t=>{
+    const k=Math.min(W*.8,430)/390,ox=(W-390*k)/2+9*k,oy=H/2-62*k;
+    g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);g.lineCap=g.lineJoin='round';g.strokeStyle='#0b0b0d';
+    for(let i=0;i<5;i++){
+      const dir=i<3?1:-1,q=cl((t-i%3*90)/1250),x=lerp(dir>0?-W/k*.75-60:W/k*.75+60,0,1-Math.pow(1-q,1.7)),walk=1-cl((t-1180-i%3*60)/200);
+      const wave=Math.sin(cl((t-1330-i*35)/520)*Math.PI),m=ease(cl((t-1800-i*70)/620)),P=man(t/85+i*1.3,walk,cl(wave*1.3),dir),L=LET[i];
+      for(let j=0;j<6;j++){g.lineWidth=lerp(WM[j],15,m)*k;g.beginPath();for(let n=0;n<N;n++){const px=ox+(i*78+x+lerp(P[j][n][0],L[j][n][0],m))*k,py=oy+lerp(P[j][n][1],L[j][n][1],m)*k-Math.sin(m*Math.PI)*8*k;n?g.lineTo(px,py):g.moveTo(px,py)}g.stroke()}
+    }
+    const b=cl((t-2520)/350);if(b){g.globalAlpha=b;g.fillStyle='#0b0b0d';g.font=`500 ${27*k}px -apple-system,Inter,Roboto,sans-serif`;g.textAlign='center';try{g.letterSpacing=`${9*k}px`}catch(e){}g.fillText('BARBERSHOP',W/2+4.5*k,oy+(146-b*4+4)*k);g.globalAlpha=1}
+  };
+  window.__splashDraw=draw;
+  return new Promise(res=>{const end=()=>{if(over)return;over=true;removeEventListener('resize',fit);res()};box.onclick=end;
+    if(calm){draw(9999);setTimeout(end,700);return}
+    setTimeout(end,3700);
+    (function f(){if(over)return;const t=performance.now()-t0;draw(t);t>3300?end():requestAnimationFrame(f)})()});
+}
+const intro=splash();
+intro.then(()=>S||new Promise(r=>{const i=setInterval(()=>{if(S||booted){clearInterval(i);r()}},60)})).then(()=>{const b=$('#splash');b.classList.add('out');setTimeout(()=>b.remove(),400)});
+let booted=false;
+async function boot(){try{await load();render()}catch(e){app.innerHTML=`<div class="card empty" style="margin-top:40px"><p>${esc(e.message)}</p><button class="btn" data-a="retry">Qayta urinish</button></div>`}booted=true}
 boot();
 </script>
 </body>
