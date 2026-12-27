@@ -132,9 +132,12 @@ async function tg(method, payload) {
   } catch { return { ok: false }; }
 }
 const appUrl = () => 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || 'localhost');
+// Manzildagi v raqami telefon eski nusxani ochib qo'ymasligi uchun: ilova yangilanganda oshiriladi
+const VERSION = 6;
+const pageUrl = (path) => appUrl() + '/?v=' + VERSION + (path || '');
 const say = (chat, text, button, path = '') => chat ? tg('sendMessage', {
   chat_id: chat, text, parse_mode: 'HTML',
-  ...(button ? { reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: appUrl() + path } }]] } } : {}),
+  ...(button ? { reply_markup: { inline_keyboard: [[{ text: button, web_app: { url: pageUrl(path) } }]] } } : {}),
 }) : null;
 
 // Toshkent vaqti (UTC+5, yozgi vaqt yo'q)
@@ -162,4 +165,4 @@ const handler = (fn) => async (req, res) => {
   }
 };
 
-module.exports = { DEFAULTS, DAYS_AHEAD, STEP, useSql, db, err, getKv, setKv, config, ownerId, admins, sayAdmins, MAX_ADMINS, makePw, checkPw, makeSession, access, verifyInit, hookSecret, tg, say, appUrl, now, addDays, validDay, dow, abs, hm, human, esc, str, money, handler };
+module.exports = { DEFAULTS, DAYS_AHEAD, STEP, useSql, db, err, getKv, setKv, config, ownerId, admins, sayAdmins, MAX_ADMINS, makePw, checkPw, makeSession, access, verifyInit, hookSecret, tg, say, appUrl, pageUrl, now, addDays, validDay, dow, abs, hm, human, esc, str, money, handler };

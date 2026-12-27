@@ -28,7 +28,7 @@ module.exports = L.handler(async (req) => {
   if (/^\/admin\b/.test(m.text || '')) {
     if ((await L.admins(sql)).includes(m.from.id)) await L.say(m.chat.id, "🔑 Siz adminsiz. Ilovada «Usta» bo'limini ochib, parolni yozing.", 'Ilovani ochish');
     else if (((await L.getKv(sql, 'admins')) || []).length >= L.MAX_ADMINS - 1) await L.say(m.chat.id, "Admin o'rinlari band.");
-    else await L.say(m.chat.id, '🔐 Admin bo\'lib kirish uchun tugmani bosib, parolni yozing.', 'Admin bo\'lib kirish', '/?admin=1');
+    else await L.say(m.chat.id, '🔐 Admin bo\'lib kirish uchun tugmani bosib, parolni yozing.', 'Admin bo\'lib kirish', '&admin=1');
     return;
   }
   // Parol esdan chiqsa: faqat egasi /parol yozib, uni bekor qiladi
