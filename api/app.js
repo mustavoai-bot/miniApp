@@ -69,8 +69,10 @@ module.exports = L.handler(async (req) => {
     const acc = await L.access(sql, user, req.headers['x-admin']);
     const media = await sql`SELECT id, url, kind FROM media ORDER BY id DESC LIMIT 60`;
     const busy = await sql`SELECT day, start, dur FROM bookings WHERE status <> 'cancelled' AND day BETWEEN ${now.day} AND ${last}`;
-    const mine = user ? await sql`SELECT id, service, price, day, start, dur, status, phone FROM bookings WHERE uid = ${user.id} ORDER BY day DESC, start DESC LIMIT 30` : [];
-    return { cfg, now, days: L.DAYS_AHEAD, step: L.STEP, busy, mine, media, admin: acc.listed, authed: acc.authed, pwSet: !!acc.pw, canJoin: !!user && !acc.listed && (await joinable(sql)), owner: !!user && user.id === owner, user: user ? { name: [user.first_name, user.last_name].filter(Boolean).join(' ') } : null };
+    const mine = user ? await sql`SELECT id, service, price, day, start, dur, status, phone, to_char(created_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD HH24:MI') AS made FROM bookings WHERE uid = ${user.id} ORDER BY day DESC, start DESC LIMIT 100` : [];
+    const [stats] = user ? await sql`SELECT count(*)::int AS total, (count(*) FILTER (WHERE status = 'cancelled'))::int AS cancelled,
+      (count(*) FILTER (WHERE status = 'done' OR (status = 'new' AND (day < ${now.day} OR (day = ${now.day} AND start + dur <= ${now.min})))))::int AS visited FROM bookings WHERE uid = ${user.id}` : [null];
+    return { cfg, now, days: L.DAYS_AHEAD, step: L.STEP, busy, mine, stats, media, admin: acc.listed, authed: acc.authed, pwSet: !!acc.pw, canJoin: !!user && !acc.listed && (await joinable(sql)), owner: !!user && user.id === owner, user: user ? { name: [user.first_name, user.last_name].filter(Boolean).join(' ') } : null };
   }
 
   if (!user) throw L.err(401, 'Ilovani Telegram ichidagi bot orqali oching.');
