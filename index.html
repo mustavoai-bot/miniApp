@@ -64,6 +64,7 @@ input,select,textarea{display:block;width:100%;margin-top:5px;min-height:48px;bo
 #view[hidden]{display:none}#view img,#view video{max-width:100vw;max-height:100vh}
 #view button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:48px;height:48px;border-radius:50%;background:rgba(40,40,44,.85);color:#fff;font-size:26px;text-align:center;z-index:1}
 #view .call{background:#fff;color:var(--ink);border-radius:26px;padding:24px 20px;width:min(360px,calc(100vw - 32px));display:grid;gap:10px;text-align:center}#view .call button,#view .call a{position:static;width:100%;height:auto;border-radius:99px;font-size:17px;background:#efeff3;color:var(--ink)}#view .call [data-a=dial],#view .call a{background:#e8253a;color:#fff}.num{font-size:25px;font-weight:650;margin-bottom:8px;user-select:all;-webkit-user-select:all}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:14px 6px;margin-bottom:14px;font-size:13px;color:var(--mut)}.stat b{display:block;font-size:26px;line-height:1.2;color:var(--ink);font-variant-numeric:tabular-nums}.stat div+div{border-left:1px solid var(--line)}
 progress{width:100%;height:10px;accent-color:#e8253a}
 #splash{position:fixed;inset:0;z-index:30;background:linear-gradient(#6a9ab8,#2e7391 62%,#115a78);transition:opacity .35s}
 #splash.out{opacity:0;pointer-events:none}#splash canvas{width:100%;height:100%;display:block}
@@ -130,6 +131,7 @@ function nextFree(dur){for(const d of days()){const s=slots(d,dur);if(s.length)r
 const upcoming=b=>b.status==='new'&&(b.day>S.now.day||(b.day===S.now.day&&b.start+b.dur>S.now.min));
 
 /* uslublar */
+const made=b=>b.made?`Bron qilingan: ${human(b.made.slice(0,10))}, ${b.made.slice(11)}`:'';
 const FACE={oval:'Oval',round:'Dumaloq',square:'Kvadrat',long:"Cho'zinchoq"};
 const STY=[
 ['Buzz cut','buzz',4,0,'Eng qisqa, parvarish kerak emas',['oval','square'],'Soch olish'],
@@ -189,9 +191,10 @@ function stil(){
 function mine(){
   const up=S.mine.filter(upcoming).reverse(),old=S.mine.filter(b=>!upcoming(b));
   return `<h1>Bronlarim</h1><p class="sub">${up.length?up.length+' ta faol bron':"Faol bron yo'q"}</p>
+  ${S.stats&&S.stats.total?`<div class="card stat"><div><b>${S.stats.total}</b>Jami bron</div><div><b>${S.stats.visited}</b>Kelgan</div><div><b>${S.stats.cancelled}</b>Bekor</div></div>`:''}
   ${!inTg?`<div class="err">Bronlar Telegram ichida ko'rinadi. Ilovani bot orqali oching.</div>`:''}
-  ${up.map(b=>`<div class="card" style="margin-bottom:12px"><div class="row"><span class="g"><b style="font-size:19px">${rel(b.day)}, ${hm(b.start)}</b><small>${esc(b.service)} · ${b.dur} daqiqa</small></span><b>${money(b.price)}</b></div><div class="acts"><button class="btn alt sm" data-a="cancel" data-id="${b.id}">Bekor qilish</button>${S.cfg.phone?`<button class="btn alt sm" data-a="call" data-p="${esc(S.cfg.phone)}" data-n="${esc(S.cfg.barber)}">Ustaga qo'ng'iroq</button>`:''}</div></div>`).join('')||`<div class="card empty"><p>Bir daqiqada navbatga yoziling.</p><button class="btn" data-a="book">Navbatga yozilish</button></div>`}
-  ${old.length?`<h2>Tarix</h2><div class="card">${old.map(b=>`<div class="row"><span class="g">${esc(b.service)}<small>${human(b.day)}, ${hm(b.start)}</small></span><span class="pill ${b.status==='cancelled'?'off':'mute'}">${b.status==='cancelled'?'Bekor':"O'tgan"}</span></div>`).join('')}</div>`:''}`;
+  ${up.map(b=>`<div class="card" style="margin-bottom:12px"><div class="row"><span class="g"><b style="font-size:19px">${rel(b.day)}, ${hm(b.start)}</b><small>${esc(b.service)} · ${b.dur} daqiqa</small><small>${made(b)}</small></span><b>${money(b.price)}</b></div><div class="acts"><button class="btn alt sm" data-a="cancel" data-id="${b.id}">Bekor qilish</button>${S.cfg.phone?`<button class="btn alt sm" data-a="call" data-p="${esc(S.cfg.phone)}" data-n="${esc(S.cfg.barber)}">Ustaga qo'ng'iroq</button>`:''}</div></div>`).join('')||`<div class="card empty"><p>Bir daqiqada navbatga yoziling.</p><button class="btn" data-a="book">Navbatga yozilish</button></div>`}
+  ${old.length?`<h2>Tarix <small>${old.length} ta</small></h2><div class="card">${old.map(b=>`<div class="row"><span class="g">${esc(b.service)} · ${money(b.price)}<small>Bron vaqti: ${human(b.day)}, ${hm(b.start)}</small><small>${made(b)}</small></span><span class="pill ${b.status==='cancelled'?'off':'mute'}">${b.status==='cancelled'?'Bekor':"O'tgan"}</span></div>`).join('')}</div>`:''}`;
 }
 const pwIn=(id,l,ac)=>`<label>${l}<input id="${id}" type="password" autocomplete="${ac}" maxlength="100" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`;
 const eye=`<label style="display:flex;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px"><input type="checkbox" id="eye" style="width:22px;min-height:22px;margin:0">Parolni ko'rsatish</label><div id="pwe" class="err" role="alert" style="margin-top:0" hidden></div>`;
