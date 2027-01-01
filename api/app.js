@@ -160,12 +160,14 @@ module.exports = L.handler(async (req) => {
   if (b.op === 'cancel') {
     const id = int(b.id, 1, 2147483647, 'Bron');
     const r = admin
-      ? await sql`UPDATE bookings SET status = 'cancelled' WHERE id = ${id} AND status IN ('new','block') RETURNING uid, name, service, day, start, phone`
+      ? await sql`UPDATE bookings SET status = 'cancelled' WHERE id = ${id} AND status <> 'cancelled' RETURNING uid, name, service, day, start, phone`
       : await sql`UPDATE bookings SET status = 'cancelled' WHERE id = ${id} AND uid = ${user.id} AND status = 'new' AND (day > ${now.day} OR (day = ${now.day} AND start > ${now.min})) RETURNING uid, name, service, day, start, phone`;
     if (!r.length) throw L.err(404, 'Faol bron topilmadi.');
     const x = r[0], when = `${L.esc(x.service)}, ${L.human(x.day)}, soat ${L.hm(x.start)}`;
     const uid = Number(x.uid);
-    if (admin && uid && uid !== user.id) await L.say(uid, `❌ Usta broningizni bekor qildi:\n${when}\n\nBoshqa vaqt tanlashingiz mumkin.`, 'Qayta yozilish');
+    // O'tib ketgan bronni «Kelmadi» deb belgilaganda mijozga xabar yuborilmaydi
+    const past = x.day < now.day || (x.day === now.day && x.start <= now.min);
+    if (admin && uid && uid !== user.id && !past) await L.say(uid, `❌ Usta broningizni bekor qildi:\n${when}\n\nBoshqa vaqt tanlashingiz mumkin.`, 'Qayta yozilish');
     if (!admin) await L.sayAdmins(sql, `❌ Mijoz bekor qildi:\n${when}\n👤 ${L.esc(x.name)} ${x.phone}`);
     return { ok: true };
   }
@@ -189,8 +191,29 @@ module.exports = L.handler(async (req) => {
     if (!L.validDay(String(b.day))) throw L.err(400, 'Kun noto\'g\'ri.');
     const rows = await sql`SELECT id, name, phone, service, price, start, dur, status FROM bookings WHERE day = ${b.day} AND status <> 'cancelled' ORDER BY start`;
     const month = now.day.slice(0, 7);
-    const [m] = await sql`SELECT count(*)::int AS n, coalesce(sum(price),0)::int AS sum FROM bookings WHERE status = 'done' AND day LIKE ${month + '%'}`;
+    // Vaqti o'tgan bron, bekor qilinmagan bo'lsa, bajarilgan hisoblanadi
+    const [m] = await sql`SELECT count(*)::int AS n, coalesce(sum(price),0)::int AS sum FROM bookings WHERE day LIKE ${month + '%'}
+      AND (status = 'done' OR (status = 'new' AND (day < ${now.day} OR (day = ${now.day} AND start + dur <= ${now.min}))))`;
     return { rows, month: m };
+  }
+  if (b.op === 'history') {
+    needAdmin();
+    const month = b.month ? String(b.month) : '';
+    if (month && !/^\d{4}-\d{2}$/.test(month)) throw L.err(400, "Oy noto'g'ri.");
+    const like = month + '%';
+    // nth: shu mijozning nechanchi broni, all_n: jami nechta bron qilgani
+    const rows = await sql`SELECT * FROM (
+        SELECT id, name, phone, service, price, day, start, dur, status, to_char(created_at AT TIME ZONE 'Asia/Tashkent', 'YYYY-MM-DD HH24:MI') AS made,
+          (count(*) OVER (PARTITION BY coalesce(uid::text, nullif(phone, ''), 'id' || id)))::int AS all_n,
+          CASE WHEN status = 'cancelled' THEN 'cancelled' WHEN status = 'done' OR day < ${now.day} OR (day = ${now.day} AND start + dur <= ${now.min}) THEN 'visited' ELSE 'wait' END AS state
+        FROM bookings WHERE status <> 'block') q
+      WHERE day LIKE ${like} ORDER BY day DESC, start DESC LIMIT 300`;
+    const [stats] = await sql`SELECT count(*)::int AS total, (count(*) FILTER (WHERE status = 'cancelled'))::int AS cancelled,
+        (count(*) FILTER (WHERE v))::int AS visited, coalesce(sum(price) FILTER (WHERE v), 0)::int AS sum
+      FROM (SELECT status, price, (status = 'done' OR (status = 'new' AND (day < ${now.day} OR (day = ${now.day} AND start + dur <= ${now.min})))) AS v
+        FROM bookings WHERE status <> 'block' AND day LIKE ${like}) q`;
+    const months = (await sql`SELECT DISTINCT substr(day, 1, 7) AS m FROM bookings WHERE status <> 'block' ORDER BY m DESC LIMIT 24`).map((x) => x.m);
+    return { rows, stats, months };
   }
   if (b.op === 'done') {
     needAdmin();

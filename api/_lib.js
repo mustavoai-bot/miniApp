@@ -136,7 +136,7 @@ async function tg(method, payload) {
 }
 const appUrl = () => 'https://' + (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || 'localhost');
 // Manzildagi v raqami telefon eski nusxani ochib qo'ymasligi uchun: ilova yangilanganda oshiriladi
-const VERSION = 10;
+const VERSION = 11;
 const pageUrl = (path) => appUrl() + '/?v=' + VERSION + (path || '');
 const callUrl = (phone) => appUrl() + '/call.html#' + String(phone).replace(/\D/g, '');
 // call: { text, phone } berilsa, xabar tagida qo'ng'iroq tugmasi ham chiqadi
