@@ -83,6 +83,7 @@ if(tg){tg.ready();tg.expand();try{tg.disableVerticalSwipes()}catch(e){}try{tg.se
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>!n?'Kelishiladi':String(n).replace(/\B(?=(\d{3})+$)/g,' ')+" so'm";
+const som=n=>String(n||0).replace(/\B(?=(\d{3})+$)/g,' ')+" so'm";
 const fone=p=>esc(String(p).replace(/^\+(\d{3})(\d{2})(\d{3})(\d{2})(\d{2})$/,'+$1 $2 $3 $4 $5'));
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const toMin=v=>{const [a,b]=String(v).split(':').map(Number);return a*60+b};
@@ -191,6 +192,7 @@ function stil(){
 function mine(){
   const up=S.mine.filter(upcoming).reverse(),old=S.mine.filter(b=>!upcoming(b));
   return `<h1>Bronlarim</h1><p class="sub">${up.length?up.length+' ta faol bron':"Faol bron yo'q"}</p>
+  ${S.admin?`<div class="card pad" style="margin-bottom:14px"><b>Bu yerda faqat o'zingizning bronlaringiz</b><p style="margin:4px 0 12px;color:var(--mut)">Hamma mijozlarning bronlari «Usta» bo'limining «Tarix» qismida.</p><button class="btn" data-a="hist">Mijozlar tarixini ochish</button></div>`:''}
   ${S.stats&&S.stats.total?`<div class="card stat"><div><b>${S.stats.total}</b>Jami bron</div><div><b>${S.stats.visited}</b>Kelgan</div><div><b>${S.stats.cancelled}</b>Bekor</div></div>`:''}
   ${!inTg?`<div class="err">Bronlar Telegram ichida ko'rinadi. Ilovani bot orqali oching.</div>`:''}
   ${up.map(b=>`<div class="card" style="margin-bottom:12px"><div class="row"><span class="g"><b style="font-size:19px">${rel(b.day)}, ${hm(b.start)}</b><small>${esc(b.service)} · ${b.dur} daqiqa</small><small>${made(b)}</small></span><b>${money(b.price)}</b></div><div class="acts"><button class="btn alt sm" data-a="cancel" data-id="${b.id}">Bekor qilish</button>${S.cfg.phone?`<button class="btn alt sm" data-a="call" data-p="${esc(S.cfg.phone)}" data-n="${esc(S.cfg.barber)}">Ustaga qo'ng'iroq</button>`:''}</div></div>`).join('')||`<div class="card empty"><p>Bir daqiqada navbatga yoziling.</p><button class="btn" data-a="book">Navbatga yozilish</button></div>`}
@@ -208,19 +210,20 @@ function lock(){
 function admin(){
   if(!S.authed) return lock();
   if(adm.wait) return `<h1>Usta</h1><p class="empty">Yuklanmoqda…</p>`;
-  const v=adm.view, head=`<h1>Usta</h1><div class="strip" style="margin-top:10px;flex-wrap:wrap">${[['day','Jadval'],['price','Narxlar'],['media','Rasm va video'],['cfg','Sozlamalar']].map(([k,n])=>`<button class="chip ${v===k?'on':''}" data-a="aview" data-v="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div>`;
+  const v=adm.view, head=`<h1>Usta</h1><div class="strip" style="margin-top:10px;flex-wrap:wrap">${[['day','Jadval'],['hist','Tarix'],['price','Narxlar'],['media','Rasm va video'],['cfg','Sozlamalar']].map(([k,n])=>`<button class="chip ${v===k?'on':''}" data-a="aview" data-v="${k}" aria-pressed="${v===k}">${n}</button>`).join('')}</div>`;
+  if(v==='hist') return head+histView();
   if(v==='cfg') return head+cfgForm();
   if(v==='price') return head+priceForm();
   if(v==='media') return head+mediaForm();
   const off=S.cfg.daysOff.includes(adm.day), r=adm.rows, sum=r.filter(x=>x.status!=='block').reduce((a,x)=>a+x.price,0);
   return head+`<div class="strip" style="margin-top:8px">${days().map(d=>`<button class="day ${d===adm.day?'on':''}" data-a="aday" data-d="${d}" aria-pressed="${d===adm.day}">${d===S.now.day?'Bugun':HQ[dow(d)]}<b>${+d.slice(8)}</b>${S.cfg.daysOff.includes(d)?'dam':S.busy.filter(x=>x.day===d).length||'–'}</button>`).join('')}</div>
   ${S.cfg.phone?'':`<form id="phf" class="card pad" style="margin-top:14px"><b>Telefon raqamingizni yozing</b><p style="margin:4px 0 12px;color:var(--mut)">Raqam yozilmaguncha mijozlar sizga qo'ng'iroq qila olmaydi.</p><label><input id="phn" type="tel" inputmode="tel" autocomplete="tel" aria-label="Telefon" placeholder="+998 90 123 45 67"></label><button class="btn">Saqlash</button></form>`}
-  <h2>${rel(adm.day)} <small>${r.filter(x=>x.status!=='block').length} ta mijoz · ${money(sum)}</small></h2>
+  <h2>${rel(adm.day)} <small>${r.filter(x=>x.status!=='block').length} ta mijoz · ${som(sum)}</small></h2>
   ${r.map(b=>`<div class="card" style="margin-bottom:10px"><div class="row"><b style="font-size:18px">${hm(b.start)}<small>${hm(b.start+b.dur)}</small></b><span class="g">${esc(b.status==='block'?b.service:b.name)}<small>${b.status==='block'?'Yopilgan vaqt':esc(b.service)+' · '+money(b.price)+(b.phone?'<br>'+fone(b.phone):'')}</small></span>${b.status==='done'?'<span class="pill">Bajarildi</span>':''}</div>${b.status!=='done'?`<div class="acts">${b.status==='new'?`<button class="btn sm" data-a="adone" data-id="${b.id}">Bajarildi</button>`:''}${b.phone?`<button class="btn alt sm" data-a="call" data-id="${b.id}" data-p="${esc(b.phone)}" data-n="${esc(b.name)}">Qo'ng'iroq</button>`:''}<button class="btn alt sm" data-a="acancel" data-id="${b.id}">${b.status==='block'?'Ochish':'Bekor'}</button></div>`:''}</div>`).join('')||`<div class="card empty">${off?'Dam olish kuni. Mijozlar yozila olmaydi.':"Bu kunga hali bron yo'q."}</div>`}
   ${off?'':`<button class="btn" style="margin-top:8px" data-a="manual">Mijoz qo'shish</button>`}
   <button class="btn alt" style="margin-top:10px" data-a="dayoff">${off?'Ish kuniga qaytarish':'Bu kunni dam olish kuni qilish'}</button>
   <h2>Vaqtni yopish</h2><div class="card pad"><div class="two"><label>Dan<input id="bs" type="time" value="13:00"></label><label>Gacha<input id="be" type="time" value="14:00"></label></div><label>Sabab<input id="bn" maxlength="60" placeholder="Tushlik"></label><button class="btn alt" data-a="block">Yopish</button></div>
-  <h2>Shu oy <small>bajarilgan ishlar</small></h2><div class="card"><div class="row"><span class="g">${adm.month?adm.month.n:0} ta mijoz</span><b>${money(adm.month?adm.month.sum:0)}</b></div></div>`;
+  <h2>Shu oy <small>bajarilgan ishlar</small></h2><div class="card"><div class="row"><span class="g">${adm.month?adm.month.n:0} ta mijoz</span><b>${som(adm.month?adm.month.sum:0)}</b></div><div class="pad" style="padding-top:4px"><button class="btn alt" data-a="hist">Mijozlar tarixini ko'rish</button></div></div>`;
 }
 function cfgForm(){const c=edit;return `
   <h2>Ma'lumotlar</h2><div class="card pad"><label>Salon nomi<input data-k="title" maxlength="60" value="${esc(c.title)}"></label><label>Usta ismi<input data-k="barber" maxlength="60" value="${esc(c.barber)}"></label><label>Usta haqida<input data-k="about" maxlength="300" placeholder="Masalan: 5 yil tajriba" value="${esc(c.about)}"></label><label>Telefon<input data-k="phone" type="tel" placeholder="+998 90 123 45 67" value="${esc(c.phone)}"></label><label>Manzil<input data-k="address" maxlength="200" value="${esc(c.address)}"></label><label style="margin:0">Xarita havolasi<input data-k="mapUrl" type="url" placeholder="https://" value="${esc(c.mapUrl)}"></label></div>${`
@@ -228,6 +231,23 @@ function cfgForm(){const c=edit;return `
   ${S.owner?`<h2>Parol</h2><form id="pwc" class="card pad">${pwIn('po','Hozirgi parol','current-password')}${pwIn('pw','Yangi parol (kamida 6 ta belgi)','new-password')}<button class="btn alt">Parolni almashtirish</button></form>`:''}
   <button class="btn alt" style="margin-top:14px" data-a="logout">Bo'limdan chiqish</button>
   ${S.owner?`<h2>Ustalar <small>siz va yana 1 kishi</small></h2><div class="card">${(adm.team||[]).map(t=>`<div class="row"><span class="g">${esc(t.name)}</span><button class="btn alt sm" data-a="tdel" data-id="${t.id}">O'chirish</button></div>`).join('')}${(adm.team||[]).length?'':`<div class="pad"><p style="margin:0 0 12px;color:var(--mut)">Usta o'z telefonidan boshqarishi uchun unga havola yuboring. Havola bir marta ishlaydi va 24 soat amal qiladi. Yoki u botga /admin deb yozib, parol bilan kiradi.</p><button class="btn alt" data-a="invite">Ustaga havola yuborish</button></div>`}</div>`:''}`}
+const mon=m=>{const n=OY[+m.slice(5)-1];return n[0].toUpperCase()+n.slice(1)+' '+m.slice(0,4)};
+function histView(){
+  const h=adm.hist;if(!h) return `<p class="empty">Yuklanmoqda…</p>`;
+  const q=(adm.q||'').trim().toLowerCase(),qd=q.replace(/\D/g,''),L=h.rows.filter(b=>!q||b.name.toLowerCase().includes(q)||(qd.length>2&&b.phone.includes(qd)));
+  let day='';
+  return `<div class="strip" style="margin-top:10px">${[['','Hammasi'],...h.months.map(m=>[m,mon(m)])].map(([k,n])=>`<button class="chip ${k===(adm.hm||'')?'on':''}" data-a="hmon" data-m="${k}" aria-pressed="${k===(adm.hm||'')}">${n}</button>`).join('')}</div>
+  <div class="card stat" style="margin-top:8px"><div><b>${h.stats.total}</b>Jami bron</div><div><b>${h.stats.visited}</b>Kelgan</div><div><b>${h.stats.cancelled}</b>Bekor</div></div>
+  <div class="card"><div class="row"><span class="g">Ishlangan pul<small>kelgan mijozlar bo'yicha</small></span><b>${som(h.stats.sum)}</b></div></div>
+  <label style="margin:14px 0 0"><input id="hq" type="search" placeholder="Ism yoki telefon bo'yicha qidirish" aria-label="Qidirish" value="${esc(adm.q||'')}"></label>
+  <div id="hl">${histRows(L)}</div>`;
+}
+function histRows(L){
+  let day='';if(!L.length) return `<div class="card empty" style="margin-top:14px">Bron topilmadi.</div>`;
+  return L.map((b,i)=>{const nd=b.day!==day;day=b.day;const last=!L[i+1]||L[i+1].day!==b.day;
+    return `${nd?`<h2>${rel(b.day)} <small>${HK[dow(b.day)]}</small></h2><div class="card">`:''}<div class="row" style="align-items:flex-start"><b style="min-width:48px">${hm(b.start)}</b><span class="g">${esc(b.name)}<small>${esc(b.service)} · ${money(b.price)}</small>${b.phone?`<small>${fone(b.phone)}</small>`:''}<small>${made(b)}</small><small>Jami ${b.all_n} marta bron qilgan</small></span><span style="display:grid;gap:8px;justify-items:end"><span class="pill ${b.state==='cancelled'?'off':b.state==='wait'?'mute':''}">${b.state==='cancelled'?'Bekor':b.state==='wait'?'Kutilmoqda':'Kelgan'}</span>${b.phone?`<button class="chip" style="background:#efeff3;box-shadow:none" data-a="call" data-id="${b.id}" data-p="${esc(b.phone)}" data-n="${esc(b.name)}">Qo'ng'iroq</button>`:''}${b.state==='visited'?`<button class="chip" style="background:#efeff3;box-shadow:none" data-a="noshow" data-id="${b.id}">Kelmadi</button>`:''}</span></div>${last?'</div>':''}`}).join('');
+}
+async function openHist(){const m=adm.hm||'',r=await api('history',{month:m});if(m===(adm.hm||'')){adm.hist=r;if(tab==='admin'&&adm.view==='hist')render(1)}}
 function priceForm(){const c=edit;return `
   <h2>Xizmat va narxlar</h2><p class="sub">Narxni 0 qilsangiz, mijozga «Kelishiladi» deb chiqadi.</p>${c.services.map((s,i)=>`<div class="card pad" style="margin-bottom:10px"><label>Nomi<input data-s="${i}" data-f="name" maxlength="60" value="${esc(s.name)}"></label><div class="two"><label>Narx, so'm<input data-s="${i}" data-f="price" inputmode="numeric" value="${s.price}"></label><label>Daqiqa<input data-s="${i}" data-f="dur" inputmode="numeric" value="${s.dur}"></label></div><button class="btn alt sm" data-a="sdel" data-i="${i}">O'chirish</button></div>`).join('')}<button class="btn alt" data-a="sadd">Xizmat qo'shish</button>
   <button class="btn" style="margin-top:16px" data-a="csave">Saqlash</button>`}
@@ -258,6 +278,7 @@ async function openDay(d){adm.day=d;const r=await api('day',{day:d});adm.rows=r.
 async function openAdmin(){
   if(!S.authed) return go('admin');
   edit=clone(S.cfg);adm.wait=true;go('admin');
+  if(adm.view==='hist')openHist().catch(()=>{});
   try{await openDay(adm.day||S.now.day)}finally{adm.wait=false;if(tab==='admin')render(1)}
 }
 // Bo'lim darhol ochiladi, yangi ma'lumot orqa fonda keladi. Yozilayotgan maydonlar qayta chizilmaydi.
@@ -270,6 +291,7 @@ function refresh(t){
 }
 
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+  if(t.id==='hq'&&adm.hist){adm.q=t.value;const q=t.value.trim().toLowerCase(),qd=q.replace(/\D/g,'');$('#hl').innerHTML=histRows(adm.hist.rows.filter(b=>!q||b.name.toLowerCase().includes(q)||(qd.length>2&&b.phone.includes(qd))));return}
   if(t.id==='nm')bk.name=t.value; if(t.id==='ph')bk.phone=t.value;
   if(!edit)return;
   if(d.k)edit[d.k]=t.value;
@@ -300,7 +322,10 @@ document.addEventListener('click',e=>{
  face(){face=d.f;const x=$('.strip').scrollLeft;render(1);$('.strip').scrollLeft=x},
  style(){const s=STY[d.i],v=S.cfg.services.find(x=>x.name.toLowerCase().includes(s[6].toLowerCase()))||S.cfg.services[0];const f=nextFree(v.dur);startBook({style:s[0],service:v.id,day:f?f.day:null})},
  cancel(){run(async()=>{if(!await ask('Bron bekor qilinsinmi?'))return;await api('cancel',{id:+d.id});await load();render(1);toast('Bron bekor qilindi')})},
- aview(){adm.view=d.v;edit=clone(S.cfg);render();if(d.v==='cfg'&&S.owner)api('team').then(r=>{adm.team=r.team;if(tab==='admin'&&adm.view==='cfg')render(1)}).catch(()=>{})},
+ hist(){adm.view='hist';if(!S.authed){go('admin');return}edit=clone(S.cfg);go('admin');openHist().catch(x=>toast(x.message))},
+ hmon(){adm.hm=d.m;const x=document.querySelectorAll('.strip')[1].scrollLeft;adm.hist&&render(1);document.querySelectorAll('.strip')[1].scrollLeft=x;openHist().catch(x=>toast(x.message))},
+ noshow(){run(async()=>{if(!await ask("Mijoz kelmadi deb belgilansinmi? Mijozga xabar bormaydi."))return;await api('cancel',{id:+d.id});await openHist();toast('Belgilandi')})},
+ aview(){adm.view=d.v;if(d.v==='hist')openHist().catch(x=>toast(x.message));edit=clone(S.cfg);render();if(d.v==='cfg'&&S.owner)api('team').then(r=>{adm.team=r.team;if(tab==='admin'&&adm.view==='cfg')render(1)}).catch(()=>{})},
  view(){const m=S.media[d.i],v=$('#view');v.innerHTML=`<button data-a="vclose" aria-label="Yopish">×</button>`+(m.kind==='video'?`<video src="${esc(m.url)}" controls autoplay playsinline></video>`:`<img src="${esc(m.url)}" alt="">`);v.hidden=false;v.firstChild.focus()},
  vclose(){closeView()},
  call(){const v=$('#view'),p=d.p,ios=inTg&&/ios|macos/.test(tg.platform||'');
@@ -314,7 +339,7 @@ document.addEventListener('click',e=>{
  sendnum(){run(async()=>{el.disabled=true;try{await api('sendPhone',d.id?{id:+d.id}:{})}catch(x){el.disabled=false;throw x}el.textContent='✓ Botga yuborildi';toast('Raqam bot chatiga ham yuborildi. Shu yerdan ham qo\'ng\'iroq qilishingiz mumkin.')})},
  copy(){const ok=()=>toast('Raqam nusxalandi');const old=()=>{const t=document.createElement('textarea');t.value=d.p;t.style.cssText='position:fixed;opacity:0';$('#view').append(t);t.select();const r=document.execCommand('copy');t.remove();r?ok():toast(d.p)};
    navigator.clipboard?navigator.clipboard.writeText(d.p).then(ok,old):old()},
- logout(){setSess('');S.authed=false;adm.rows=[];adm.view='day';adm.team=null;render()},
+ logout(){setSess('');S.authed=false;adm.rows=[];adm.view='day';adm.team=null;adm.hist=null;adm.q='';render()},
  mdel(){run(async()=>{if(!await ask("O'chirilsinmi?"))return;await api('mediaDel',{id:+d.id});await load();render(1)})},
  dayoff(){run(async()=>{const on=!S.cfg.daysOff.includes(adm.day),n=adm.rows.filter(x=>x.status==='new').length;
    if(on&&n&&!await ask(`Bu kunda ${n} ta bron bor. Ular o'zi bekor bo'lmaydi. Baribir dam olish kuni qilinsinmi?`))return;
